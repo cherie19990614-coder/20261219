@@ -1,0 +1,2547 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>極速國文王:終極賽道大冒險</title>
+  <style>
+    * { box-sizing: border-box; user-select: none; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #1b2845;
+      font-family: "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", system-ui, sans-serif;
+    }
+    #game-canvas {
+      display: block;
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100vh;
+      z-index: 0;
+      pointer-events: none;
+    }
+    #engine-load-error {
+      position: fixed;
+      inset: 0;
+      z-index: 20001;
+      display: none;
+      place-items: center;
+      padding: 24px;
+      background: #0f172a;
+      color: #fff;
+      text-align: center;
+    }
+    #engine-load-error.active { display: grid; }
+
+    /* 共用浮層 */
+    .overlay {
+      position: fixed;
+      inset: 0;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      background: radial-gradient(circle at top, rgba(64, 156, 255, 0.85), rgba(19, 32, 68, 0.94));
+      z-index: 9999;
+      padding: 20px;
+    }
+    .overlay.active { display: flex; }
+
+    .panel {
+      width: min(960px, 96vw);
+      max-height: 92vh;
+      overflow-y: auto;
+      background: #fffdf7;
+      color: #1e293b;
+      border-radius: 28px;
+      padding: 28px 32px;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45);
+      border: 5px solid #ffd43b;
+    }
+    .panel h1 {
+      margin: 0 0 8px;
+      font-size: 30px;
+      color: #d92626;
+      text-align: center;
+    }
+    .panel .sub {
+      text-align: center;
+      color: #475569;
+      margin-bottom: 22px;
+      font-size: 15px;
+    }
+
+    .grid-3 {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 16px;
+      margin-bottom: 22px;
+    }
+    .card {
+      border: 3px solid #e2e8f0;
+      border-radius: 20px;
+      padding: 16px;
+      background: #ffffff;
+      cursor: pointer;
+      transition: transform 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease;
+    }
+    .card:hover { transform: translateY(-3px); }
+    .card.selected {
+      border-color: #e11d48;
+      box-shadow: 0 10px 24px rgba(225, 29, 72, 0.22);
+      background: #fff1f2;
+    }
+    .card .badge {
+      display: inline-block;
+      padding: 3px 10px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 700;
+      color: #fff;
+      margin-bottom: 8px;
+    }
+    .character-art {
+      display: grid;
+      place-items: center;
+      height: 142px;
+      margin: 4px 0 12px;
+      overflow: hidden;
+      border-radius: 15px;
+      background: radial-gradient(circle at 50% 35%, #fff 0%, #fff7dd 58%, #ffe8ad 100%);
+    }
+    .character-art img {
+      display: block;
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+      filter: drop-shadow(0 5px 5px rgba(15, 23, 42, .22));
+    }
+    .card h3 { margin: 4px 0 6px; font-size: 20px; }
+    .card p { margin: 0; font-size: 13.5px; color: #475569; line-height: 1.5; }
+
+    .btn-primary {
+      display: block;
+      width: 100%;
+      padding: 15px 24px;
+      font-size: 20px;
+      font-weight: 800;
+      color: #fff;
+      background: linear-gradient(135deg, #ef4444, #f97316);
+      border: none;
+      border-radius: 18px;
+      cursor: pointer;
+      box-shadow: 0 10px 20px rgba(239, 68, 68, 0.35);
+    }
+    .btn-primary:hover { filter: brightness(1.06); }
+
+    /* 等角立體主題地圖 HUD */
+    #map-hud {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      display: none;
+      z-index: 500;
+    }
+    #map-hud.active { display: block; }
+    .map-left {
+      position: absolute;
+      top: 20px;
+      left: 20px;
+      width: min(440px, calc(100vw - 40px));
+      background: rgba(255, 253, 247, 0.94);
+      border: 3px solid #facc15;
+      border-radius: 18px;
+      padding: 14px 18px;
+      box-shadow: 0 10px 24px rgba(0,0,0,0.22);
+      pointer-events: auto;
+    }
+    .map-dialogue {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-top: 12px;
+      padding: 9px 11px;
+      border-left: 5px solid #f59e0b;
+      border-radius: 12px;
+      background: #fff7e6;
+    }
+    .map-dialogue img {
+      flex: 0 0 54px;
+      width: 54px;
+      height: 54px;
+      object-fit: contain;
+      border-radius: 10px;
+      background: #fff;
+    }
+    .map-dialogue-speaker {
+      color: #b45309;
+      font-size: 13px;
+      font-weight: 900;
+    }
+    .map-dialogue-line {
+      margin-top: 3px;
+      color: #1e293b;
+      font-size: 13px;
+      font-weight: 700;
+      line-height: 1.4;
+    }
+    .map-right {
+      position: absolute;
+      right: 20px;
+      top: 50%;
+      transform: translateY(-50%);
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      pointer-events: auto;
+    }
+    .map-btn {
+      width: 48px;
+      height: 44px;
+      border-radius: 12px;
+      border: 2px solid #fbbf24;
+      background: rgba(15, 23, 42, 0.88);
+      color: #fff;
+      font-weight: 800;
+      cursor: pointer;
+    }
+    .map-btn.active { background: #ef4444; border-color: #fff; }
+    .map-bottom {
+      position: absolute;
+      left: 50%;
+      bottom: 22px;
+      transform: translateX(-50%);
+      width: min(720px, 92vw);
+      background: rgba(255, 253, 247, 0.96);
+      border: 4px solid #f59e0b;
+      border-radius: 24px;
+      padding: 18px 24px;
+      box-shadow: 0 16px 36px rgba(0,0,0,0.3);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 18px;
+      pointer-events: auto;
+    }
+
+    /* 賽車與隧道 HUD */
+    #race-hud {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      display: none;
+      z-index: 400;
+    }
+    #race-hud.active { display: block; }
+    .hud-top {
+      position: absolute;
+      top: 16px;
+      left: 16px;
+      right: 16px;
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 12px;
+    }
+    .pill {
+      background: rgba(15, 23, 42, 0.82);
+      color: #fff;
+      border: 2px solid rgba(255, 212, 59, 0.85);
+      border-radius: 16px;
+      padding: 10px 16px;
+      font-size: 14px;
+      font-weight: 700;
+      backdrop-filter: blur(6px);
+    }
+    .hud-actions {
+      display: flex;
+      gap: 8px;
+      pointer-events: auto;
+    }
+    .tunnel-entry-prompt {
+      position: absolute;
+      top: 43%;
+      left: 50%;
+      z-index: 3;
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      gap: 10px;
+      width: min(440px, 90vw);
+      transform: translate(-50%, -50%);
+      text-align: center;
+      pointer-events: auto;
+    }
+    .tunnel-entry-prompt.active { display: flex; }
+    .tunnel-entry-label {
+      padding: 7px 16px;
+      border: 1px solid rgba(255,255,255,.7);
+      border-radius: 999px;
+      background: rgba(15, 23, 42, .84);
+      color: #fff7cc;
+      font-size: 15px;
+      font-weight: 900;
+      text-shadow: 0 2px 6px rgba(0,0,0,.7);
+    }
+    #enter-tunnel-btn {
+      padding: 14px 22px;
+      border: 3px solid #fff4bf;
+      border-radius: 18px;
+      background: linear-gradient(135deg, #fbbf24, #f97316);
+      color: #172033;
+      box-shadow: 0 0 0 5px rgba(251, 191, 36, .25), 0 12px 30px rgba(0,0,0,.45);
+      font-size: clamp(16px, 2.4vw, 22px);
+      font-weight: 1000;
+      cursor: pointer;
+      animation: tunnel-entry-pulse 1.2s ease-in-out infinite;
+    }
+    #enter-tunnel-btn:hover { filter: brightness(1.12); transform: scale(1.04); }
+    @keyframes tunnel-entry-pulse {
+      50% { box-shadow: 0 0 0 9px rgba(251, 191, 36, .13), 0 12px 32px rgba(0,0,0,.5); }
+    }
+    .small-btn {
+      padding: 9px 14px;
+      border-radius: 12px;
+      border: none;
+      background: #f59e0b;
+      color: #111827;
+      font-weight: 800;
+      cursor: pointer;
+    }
+    .reminder-banner {
+      position: absolute;
+      left: 50%;
+      bottom: 112px;
+      transform: translateX(-50%);
+      background: rgba(15, 23, 42, 0.9);
+      color: #fde047;
+      border: 2px solid #f59e0b;
+      border-radius: 999px;
+      padding: 10px 22px;
+      font-size: 15px;
+      font-weight: 800;
+      text-align: center;
+      max-width: 92vw;
+    }
+    .reminder-banner.result-banner {
+      top: 50%;
+      bottom: auto;
+      width: max-content;
+      max-width: 92vw;
+      padding: 24px 32px;
+      border-width: 4px;
+      border-radius: 26px;
+      font-size: clamp(24px, 4vw, 44px);
+      line-height: 1.35;
+      transform: translate(-50%, -50%);
+      box-shadow: 0 16px 48px rgba(0, 0, 0, .48), 0 0 28px rgba(250, 204, 21, .3);
+      z-index: 20;
+    }
+    #drive-controls {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+    }
+    .drive-pad {
+      position: absolute;
+      bottom: 18px;
+      display: flex;
+      gap: 12px;
+      pointer-events: auto;
+    }
+    .drive-pad.steering { left: 18px; }
+    .drive-pad.pedals { right: 18px; }
+    .drive-btn {
+      width: 76px;
+      height: 76px;
+      border: 2px solid rgba(255,255,255,.82);
+      border-radius: 22px;
+      color: #fff;
+      background: rgba(15, 23, 42, .78);
+      box-shadow: 0 7px 18px rgba(0,0,0,.32), inset 0 0 0 1px rgba(255,255,255,.12);
+      font: 900 29px/1 system-ui, sans-serif;
+      touch-action: none;
+      user-select: none;
+      -webkit-user-select: none;
+      cursor: pointer;
+    }
+    .drive-btn:active, .drive-btn.pressed {
+      transform: translateY(2px) scale(.96);
+      background: rgba(37, 99, 235, .94);
+    }
+    .drive-btn.accelerate { background: rgba(22, 163, 74, .88); }
+    .drive-btn.reverse { background: rgba(220, 38, 38, .86); }
+    @media (max-width: 600px) {
+      .drive-pad { bottom: 12px; gap: 8px; }
+      .drive-pad.steering { left: 10px; }
+      .drive-pad.pedals { right: 10px; }
+      .drive-btn { width: 62px; height: 62px; border-radius: 18px; font-size: 24px; }
+      .reminder-banner { bottom: 88px; font-size: 12px; padding: 8px 12px; }
+      .hud-top { left: 8px; right: 8px; top: 8px; flex-wrap: wrap; }
+      .pill { font-size: 12px; padding: 8px 10px; }
+      .hud-actions { flex-wrap: wrap; justify-content: flex-end; }
+      .small-btn { padding: 8px 10px; font-size: 12px; }
+      .map-left { width: min(340px, calc(100vw - 92px)); padding: 12px; }
+      .map-dialogue { gap: 8px; padding: 7px; }
+      .map-dialogue img { flex-basis: 46px; width: 46px; height: 46px; }
+      .map-dialogue-line { font-size: 12px; }
+    }
+
+    /* 國文答題視窗 */
+    #quiz-modal {
+      position: fixed;
+      inset: 0;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      background: rgba(10, 15, 30, 0.72);
+      z-index: 2000;
+      padding: 18px;
+    }
+    #quiz-modal.active { display: flex; }
+    .quiz-box {
+      width: min(640px, 94vw);
+      max-height: calc(100vh - 36px);
+      overflow-y: auto;
+      background: #fffdf7;
+      border-radius: 26px;
+      border: 5px solid #f59e0b;
+      padding: 26px;
+      box-shadow: 0 24px 50px rgba(0,0,0,0.45);
+    }
+    .quiz-speaker {
+      display: grid;
+      grid-template-columns: 150px minmax(0, 1fr);
+      align-items: center;
+      gap: 16px;
+      margin-bottom: 12px;
+    }
+    .quiz-speaker-portrait {
+      min-width: 0;
+      text-align: center;
+    }
+    .quiz-host {
+      font-size: 14px;
+      font-weight: 800;
+      color: #b45309;
+      line-height: 1.35;
+    }
+    .quiz-difficulty {
+      display: inline-block;
+      margin-bottom: 10px;
+      padding: 4px 11px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 900;
+    }
+    .quiz-difficulty.easy { background: #dcfce7; color: #166534; }
+    .quiz-difficulty.medium { background: #dbeafe; color: #1d4ed8; }
+    .quiz-difficulty.hard { background: #fee2e2; color: #b91c1c; }
+    .quiz-host-image {
+      display: block;
+      width: 142px;
+      height: 142px;
+      margin: 0 auto 5px;
+      object-fit: contain;
+      border-radius: 18px;
+      background: #fff7e6;
+      box-shadow: 0 6px 16px rgba(15, 23, 42, .16);
+    }
+    .quiz-speech-bubble {
+      position: relative;
+      min-width: 0;
+      padding: 20px 18px 16px;
+      border: 3px solid #f59e0b;
+      border-radius: 22px;
+      background: #fff;
+      box-shadow: 0 8px 18px rgba(15, 23, 42, .12);
+      animation: speech-pop 0.28s cubic-bezier(.2, .8, .2, 1.2) both;
+    }
+    .quiz-hint-elf {
+      position: absolute;
+      top: -54px;
+      right: 4px;
+      z-index: 2;
+      display: flex;
+      align-items: flex-end;
+      justify-content: flex-end;
+      gap: 4px;
+      width: min(210px, 72vw);
+      padding: 0;
+      border: 0;
+      background: transparent;
+      color: inherit;
+      text-align: center;
+      cursor: pointer;
+      pointer-events: auto;
+      animation: elf-float 1.8s ease-in-out infinite;
+    }
+    .quiz-hint-elf:focus-visible {
+      outline: 3px solid #2563eb;
+      outline-offset: 3px;
+      border-radius: 12px;
+    }
+    .quiz-hint-elf svg {
+      display: block;
+      flex: 0 0 54px;
+      width: 54px;
+      height: 56px;
+      margin: 0 0 -2px;
+      filter: drop-shadow(0 3px 3px rgba(15, 23, 42, .22));
+    }
+    .quiz-hint-elf span {
+      display: inline-block;
+      padding: 2px 6px;
+      border-radius: 999px;
+      background: #fef3c7;
+      color: #92400e;
+      font-size: 11px;
+      font-weight: 900;
+      line-height: 1.2;
+      white-space: normal;
+    }
+    .quiz-speech-bubble::before,
+    .quiz-speech-bubble::after {
+      content: "";
+      position: absolute;
+      top: 34px;
+      width: 0;
+      height: 0;
+      border-top: 12px solid transparent;
+      border-bottom: 12px solid transparent;
+    }
+    .quiz-speech-bubble::before {
+      left: -15px;
+      border-right: 14px solid #f59e0b;
+    }
+    .quiz-speech-bubble::after {
+      left: -10px;
+      border-right: 12px solid #fff;
+    }
+    .quiz-hint {
+      margin-bottom: 7px;
+      color: #a16207;
+      font-size: 14px;
+      font-weight: 700;
+      line-height: 1.45;
+    }
+    .quiz-hint:empty { display: none; }
+    .quiz-q {
+      font-size: 21px;
+      font-weight: 800;
+      color: #0f172a;
+      margin: 0;
+      line-height: 1.45;
+    }
+    @keyframes speech-pop {
+      from { opacity: 0; transform: scale(.88) translateY(8px); }
+      to { opacity: 1; transform: scale(1) translateY(0); }
+    }
+    @keyframes elf-float {
+      0%, 100% { transform: translateY(0); }
+      50% { transform: translateY(-4px); }
+    }
+    .quiz-opts {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+    }
+    .quiz-opt {
+      padding: 14px 16px;
+      border-radius: 16px;
+      border: 2px solid #cbd5e1;
+      background: #fff;
+      font-size: 16px;
+      font-weight: 700;
+      text-align: left;
+      cursor: pointer;
+    }
+    .quiz-opt:hover { border-color: #2563eb; background: #eff6ff; }
+    .quiz-feedback {
+      margin-top: 16px;
+      padding: 14px 16px;
+      border-radius: 14px;
+      display: none;
+      font-size: 15px;
+      line-height: 1.5;
+    }
+    .quiz-feedback.show { display: block; }
+    .quiz-feedback.ok { background: #dcfce7; color: #166534; border: 2px solid #22c55e; }
+    .quiz-feedback.bad { background: #fee2e2; color: #991b1b; border: 2px solid #ef4444; }
+    .quiz-next {
+      margin-top: 14px;
+      display: none;
+      width: 100%;
+      padding: 12px;
+      border: none;
+      border-radius: 14px;
+      background: #2563eb;
+      color: #fff;
+      font-size: 17px;
+      font-weight: 800;
+      cursor: pointer;
+    }
+    .quiz-next.show { display: block; }
+    @media (max-width: 600px) {
+      .quiz-box { padding: 16px; }
+      .quiz-speaker { grid-template-columns: 104px minmax(0, 1fr); gap: 9px; }
+      .quiz-host-image { width: 104px; height: 128px; }
+      .quiz-host { font-size: 11px; }
+      .quiz-speech-bubble { padding: 20px 12px 12px; border-radius: 17px; }
+      .quiz-speech-bubble::before,
+      .quiz-speech-bubble::after { top: 27px; }
+      .quiz-hint-elf { top: -42px; right: 2px; width: min(210px, 72vw); }
+      .quiz-hint-elf svg { width: 46px; height: 48px; }
+      .quiz-hint { font-size: 12px; }
+      .quiz-q { font-size: 17px; }
+      .quiz-opts { grid-template-columns: 1fr; gap: 8px; }
+      .quiz-opt { padding: 11px 12px; }
+    }
+    @media (max-width: 760px) {
+      html, body { min-height: 100vh; min-height: 100dvh; }
+      #game-canvas { height: 100vh; height: 100dvh; }
+      .overlay {
+        padding: max(10px, env(safe-area-inset-top)) 10px max(10px, env(safe-area-inset-bottom));
+      }
+      .panel {
+        width: min(640px, 96vw);
+        max-height: 92vh;
+        max-height: 92dvh;
+        padding: 20px;
+        border-width: 4px;
+        border-radius: 22px;
+      }
+      .panel h1 { font-size: clamp(22px, 4.8vw, 29px); }
+      .panel .sub { margin-bottom: 15px; font-size: 14px; }
+      .grid-3 {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 10px;
+        margin-bottom: 14px;
+      }
+      .card { padding: 12px; }
+      .character-art { height: 108px; }
+      .card h3 { font-size: 18px; }
+      .card p { font-size: 12.5px; }
+      .btn-primary { padding: 13px 15px; font-size: 17px; }
+
+      .map-left {
+        top: max(10px, env(safe-area-inset-top));
+        left: 10px;
+        width: min(340px, calc(100vw - 72px));
+        padding: 12px;
+      }
+      .map-right { right: 8px; gap: 5px; }
+      .map-btn { width: 40px; height: 38px; border-radius: 10px; font-size: 13px; }
+      .map-bottom {
+        left: 10px;
+        right: 10px;
+        bottom: max(10px, env(safe-area-inset-bottom));
+        width: auto;
+        padding: 12px 14px;
+        border-width: 3px;
+        border-radius: 18px;
+        gap: 12px;
+      }
+      .hud-top {
+        top: max(8px, env(safe-area-inset-top));
+        left: 8px;
+        right: 8px;
+        gap: 6px;
+      }
+      .pill { max-width: 70vw; padding: 8px 10px; font-size: 12px; }
+      .hud-actions { flex-wrap: wrap; justify-content: flex-end; gap: 6px; }
+      .small-btn { min-height: 42px; padding: 8px 10px; }
+      .tunnel-entry-prompt { top: 42%; width: min(360px, calc(100vw - 28px)); }
+      #enter-tunnel-btn { width: 100%; padding: 13px 14px; }
+      .drive-pad { bottom: max(12px, env(safe-area-inset-bottom)); gap: 8px; }
+      .drive-pad.steering { left: max(10px, env(safe-area-inset-left)); }
+      .drive-pad.pedals { right: max(10px, env(safe-area-inset-right)); }
+      .drive-btn {
+        width: clamp(56px, 15vw, 66px);
+        height: clamp(56px, 15vw, 66px);
+        border-radius: 18px;
+        font-size: 24px;
+      }
+      .reminder-banner {
+        bottom: calc(84px + env(safe-area-inset-bottom));
+        max-width: 94vw;
+        padding: 8px 12px;
+        font-size: clamp(11px, 3vw, 14px);
+        line-height: 1.35;
+        white-space: normal;
+      }
+      .reminder-banner.result-banner {
+        top: 50%;
+        bottom: auto;
+        padding: 18px 22px;
+        font-size: clamp(22px, 5vw, 36px);
+      }
+      #quiz-modal { padding: 10px; }
+      .quiz-box {
+        width: 100%;
+        max-height: calc(100vh - 20px);
+        max-height: calc(100dvh - 20px);
+        padding: 18px;
+      }
+      .quiz-speaker { grid-template-columns: clamp(76px, 24vw, 104px) minmax(0, 1fr); gap: 8px; }
+      .quiz-host-image {
+        width: clamp(76px, 24vw, 104px);
+        height: clamp(92px, 30vw, 124px);
+      }
+      .quiz-opts { grid-template-columns: 1fr; }
+      .quiz-opt, .quiz-next { min-height: 48px; }
+    }
+    @media (max-width: 480px) {
+      .panel { padding: 14px; border-radius: 18px; }
+      .panel h1 { font-size: clamp(21px, 6vw, 27px); }
+      .grid-3 { gap: 8px; }
+      .card { padding: 9px; }
+      .character-art { height: 88px; }
+      .card h3 { font-size: 16px; }
+      .card p { font-size: 12px; }
+      .btn-primary { font-size: 16px; }
+      .map-left { left: 8px; width: min(300px, calc(100vw - 68px)); padding: 10px; }
+      .map-dialogue { gap: 7px; padding: 7px; }
+      .map-dialogue img { flex-basis: 40px; width: 40px; height: 40px; }
+      .map-dialogue-line { font-size: 11px; }
+      .map-right { right: 6px; gap: 4px; }
+      .map-btn { width: 36px; height: 34px; padding: 0; font-size: 12px; }
+      .map-bottom { flex-direction: column; align-items: stretch; gap: 8px; padding: 10px; }
+      .map-bottom > div { min-width: 0; }
+      #sec-title { font-size: 16px !important; }
+      #sec-desc { font-size: 12px !important; }
+      #start-race-btn {
+        width: 100% !important;
+        padding: 12px 14px !important;
+        white-space: normal !important;
+      }
+      .pill { max-width: calc(100vw - 16px); }
+      .small-btn { padding: 7px 8px; font-size: 12px; }
+      .quiz-box { padding: 14px; }
+      .quiz-speaker { grid-template-columns: 78px minmax(0, 1fr); gap: 7px; }
+      .quiz-host-image { width: 78px; height: 96px; }
+      .quiz-speech-bubble { padding: 20px 10px 11px; }
+      .quiz-q { font-size: 16px; }
+      .quiz-hint { font-size: 11px; }
+    }
+    @media (max-width: 900px) and (max-height: 520px) {
+      .overlay { padding: 8px; }
+      .panel {
+        max-height: calc(100vh - 16px);
+        max-height: calc(100dvh - 16px);
+        padding: 12px 16px;
+      }
+      .panel .sub { margin-bottom: 9px; }
+      .grid-3 { gap: 8px; margin-bottom: 9px; }
+      .card { padding: 8px; }
+      .character-art { height: 68px; margin: 2px 0 6px; }
+      .map-left { top: 8px; padding: 8px; }
+      .map-dialogue { margin-top: 5px; }
+      .map-bottom { bottom: 8px; padding: 8px 10px; }
+      .drive-pad { bottom: max(8px, env(safe-area-inset-bottom)); }
+      .drive-btn { width: 52px; height: 52px; }
+      .reminder-banner { bottom: 66px; }
+    }
+  </style>
+</head>
+<body>
+  <canvas id="game-canvas"></canvas>
+  <div id="engine-load-error" role="alert">
+    <div>
+      <h1>遊戲引擎載入失敗</h1>
+      <p>請確認網路連線並使用支援 WebGL 的瀏覽器後重新整理。</p>
+    </div>
+  </div>
+
+  <!-- 1. 選角與難度畫面 -->
+  <section id="select-screen" class="overlay active">
+    <div class="panel">
+      <h1>極速國文王:終極賽道大冒險</h1>
+      <div class="sub">先選擇 Q 版車手與難度，再進入等角立體主題地圖展開闖關</div>
+
+      <div class="grid-3" id="char-cards">
+        <div class="card selected" data-char="mario">
+          <span class="badge" style="background:#ef4444;">平衡穩健</span>
+          <div class="character-art"><img src="圖檔/馬力歐.png" alt="馬力歐角色圖"></div>
+          <h3>馬力歐</h3>
+          <p>精準操控、手感均衡，轉向半徑穩定，適合熟悉賽道與護欄反彈。</p>
+        </div>
+        <div class="card" data-char="shyguy">
+          <span class="badge" style="background:#f97316;">靈巧起步</span>
+          <div class="character-art"><img src="圖檔/嘿呵.jpeg" alt="嘿呵角色圖"></div>
+          <h3>嘿呵</h3>
+          <p>加速度更快、車身輕巧，最適合在中央奇諾比奧障礙間靈活鑽行。</p>
+        </div>
+        <div class="card" data-char="waluigi">
+          <span class="badge" style="background:#7c3aed;">極速緩衝</span>
+          <div class="character-art"><img src="圖檔/瓦路易吉.jpeg" alt="瓦路易吉角色圖"></div>
+          <h3>瓦路易吉</h3>
+          <p>最高時速最快，且碰撞護欄或奇諾比奧時的反彈減弱，衝刺感最強。</p>
+        </div>
+      </div>
+
+      <div class="grid-3" id="diff-cards">
+        <div class="card selected" data-diff="easy">
+          <span class="badge" style="background:#16a34a;">入門</span>
+          <h3>簡單</h3>
+          <p>每局從 15 題簡單題中隨機抽 10 題，車速較溫和。</p>
+        </div>
+        <div class="card" data-diff="normal">
+          <span class="badge" style="background:#2563eb;">標準</span>
+          <h3>中等</h3>
+          <p>每局從 15 題中等題中隨機抽 10 題，搭配標準賽車節奏。</p>
+        </div>
+        <div class="card" data-diff="hard">
+          <span class="badge" style="background:#dc2626;">進階</span>
+          <h3>困難</h3>
+          <p>每局從 15 題困難題中隨機抽 10 題，最高速度更快，挑戰 8 題以上煙火！</p>
+        </div>
+      </div>
+
+      <button id="to-map-btn" class="btn-primary">確認並進入等角立體主題地圖</button>
+    </div>
+  </section>
+
+  <!-- 2. 等角立體主題地圖 HUD -->
+  <section id="map-hud">
+    <div class="map-left">
+      <div id="map-summary" style="font-weight:800;font-size:16px;">車手：馬力歐｜難度：簡單</div>
+      <div style="font-size:13px;color:#475569;margin-top:4px;">進度徽章：01 選角完成 → 02 主題巡禮</div>
+      <div class="map-dialogue" aria-live="polite">
+        <img id="map-dialogue-image" src="圖檔/馬力歐.png" alt="馬力歐">
+        <div>
+          <div class="map-dialogue-speaker" id="map-dialogue-speaker">馬力歐說：</div>
+          <div class="map-dialogue-line" id="map-dialogue-line">蘑菇王國的超級國文大獎賽，我準備好了！答對十位守關者、衝過彩虹跑道的終點紅線，就能點亮城堡前的 3D 煙火！</div>
+        </div>
+      </div>
+    </div>
+    <div class="map-right">
+      <button class="map-btn" id="zoom-in">+</button>
+      <button class="map-btn" id="zoom-out">-</button>
+      <button class="map-btn active" data-sec="0">01</button>
+      <button class="map-btn" data-sec="1">02</button>
+      <button class="map-btn" data-sec="2">03</button>
+      <button class="map-btn" data-sec="3">04</button>
+      <button class="map-btn" data-sec="4">05</button>
+    </div>
+    <div class="map-bottom">
+      <div>
+        <div id="sec-title" style="font-size:19px;font-weight:900;color:#b45309;">01・起跑迎賓大道</div>
+        <div id="sec-desc" style="font-size:14px;color:#334155;margin-top:4px;">
+          兩側紅白護欄與中央奇諾比奧障礙，考驗閃躲與起步。
+        </div>
+      </div>
+      <button id="start-race-btn" class="btn-primary" style="width:auto;padding:14px 26px;white-space:nowrap;">
+        開始出發（進入賽車）
+      </button>
+    </div>
+  </section>
+
+  <!-- 3. 賽車 / 隧道 HUD -->
+  <section id="race-hud">
+    <div class="hud-top">
+      <div class="pill" id="hud-status">階段：賽道前進｜答對：0 / 10</div>
+      <div class="hud-actions">
+        <button class="small-btn" id="mute-btn">聲音：開</button>
+        <button class="small-btn" id="back-select-btn">重選角色</button>
+      </div>
+    </div>
+    <div class="tunnel-entry-prompt" id="tunnel-entry-prompt" role="group" aria-label="隧道入口操作">
+      <div class="tunnel-entry-label">前方隧道入口</div>
+      <button class="small-btn" id="enter-tunnel-btn">開啟大燈並進入隧道</button>
+    </div>
+    <div class="reminder-banner" id="reminder-banner">
+      螢幕按鈕或方向鍵駕駛｜閃避障礙，抵達隧道口按「開啟大燈並進入隧道」
+    </div>
+    <div id="drive-controls" aria-label="賽車觸控操控">
+      <div class="drive-pad steering">
+        <button class="drive-btn" data-control="arrowleft" aria-label="向左轉" title="向左轉">◀</button>
+        <button class="drive-btn" data-control="arrowright" aria-label="向右轉" title="向右轉">▶</button>
+      </div>
+      <div class="drive-pad pedals">
+        <button class="drive-btn reverse" data-control="arrowdown" aria-label="減速與倒退" title="減速／倒退">▼</button>
+        <button class="drive-btn accelerate" data-control="arrowup" aria-label="加速前進" title="加速前進">▲</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- 4. 國文答題 Modal -->
+  <div id="quiz-modal">
+    <div class="quiz-box">
+      <div class="quiz-speaker">
+        <div class="quiz-speaker-portrait">
+          <img class="quiz-host-image" id="quiz-host-image" alt="">
+          <div class="quiz-host" id="quiz-host">關主 1/10・庫巴</div>
+        </div>
+        <div class="quiz-speech-bubble" aria-live="polite">
+          <button type="button" class="quiz-hint-elf" id="quiz-hint-button" aria-label="點選提示小精靈聽提示">
+            <svg viewBox="0 0 100 120" aria-hidden="true">
+              <path d="M39 51C21 28 12 41 21 57c5 9 13 10 21 5M61 51c18-23 27-10 18 6-5 9-13 10-21 5" fill="#bae6fd" stroke="#38bdf8" stroke-width="3"/>
+              <path d="M34 79c-8-7-12-17-12-26 0-5 5-7 9-3l8 9M66 79c8-7 12-17 12-26 0-5-5-7-9-3l-8 9" fill="#22c55e" stroke="#15803d" stroke-width="3" stroke-linejoin="round"/>
+              <path d="M34 45c-8 7-11 5-15 1 7-1 10-5 14-10M66 45c8 7 11 5 15 1-7-1-10-5-14-10" fill="#ffd6b0" stroke="#e9a77d" stroke-width="2"/>
+              <ellipse cx="50" cy="45" rx="19" ry="21" fill="#ffd6b0"/>
+              <path d="M31 43c0-17 10-26 22-25 12 1 18 9 18 23-6-5-12-8-19-8-8 0-14 4-21 10Z" fill="#16a34a" stroke="#15803d" stroke-width="3" stroke-linejoin="round"/>
+              <path d="M47 20c2-9 12-14 22-11-7 4-8 9-5 15" fill="#22c55e" stroke="#15803d" stroke-width="3" stroke-linejoin="round"/>
+              <ellipse cx="43" cy="46" rx="2.5" ry="3.5" fill="#172033"/>
+              <ellipse cx="57" cy="46" rx="2.5" ry="3.5" fill="#172033"/>
+              <circle cx="37" cy="53" r="3" fill="#fb7185" opacity=".8"/>
+              <circle cx="63" cy="53" r="3" fill="#fb7185" opacity=".8"/>
+              <path d="M45 57c3 4 7 4 10 0" fill="none" stroke="#9a3412" stroke-width="2.5" stroke-linecap="round"/>
+              <path d="M37 70c7-5 19-5 26 0l8 29H29l8-29Z" fill="#22c55e" stroke="#15803d" stroke-width="3" stroke-linejoin="round"/>
+              <path d="M40 69l10 9 10-9M50 78v17" fill="none" stroke="#fef3c7" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+              <path d="M16 24l2 5 5 2-5 2-2 5-2-5-5-2 5-2 2-5ZM82 67l2 4 4 2-4 2-2 4-2-4-4-2 4-2 2-4Z" fill="#facc15"/>
+            </svg>
+            <span>【不確定的可以點我呦～】</span>
+          </button>
+          <div class="quiz-hint" id="quiz-hint"></div>
+          <div class="quiz-q" id="quiz-q">題目載入中...</div>
+        </div>
+      </div>
+      <div class="quiz-difficulty easy" id="quiz-difficulty">題目難度：易</div>
+      <div class="quiz-opts" id="quiz-opts"></div>
+      <div class="quiz-feedback" id="quiz-feedback"></div>
+      <button class="quiz-next" id="quiz-next">繼續前進</button>
+    </div>
+  </div>
+
+  <script
+    src="https://unpkg.com/three@0.159.0/build/three.min.js"
+    onerror="this.onerror=null;this.src='https://cdn.jsdelivr.net/npm/three@0.159.0/build/three.min.js';">
+  </script>
+  <script>
+    const THREE = window.THREE;
+    if (!THREE) {
+      document.getElementById('engine-load-error').classList.add('active');
+      throw new Error('Unable to load Three.js from the configured CDNs.');
+    }
+
+    // ================= Web Audio API 音效引擎 =================
+    class SoundEngine {
+      constructor() {
+        this.ctx = null;
+        this.muted = false;
+        this.engineOsc = null;
+        this.engineGain = null;
+        this.musicGain = null;
+        this.musicInterval = null;
+        this.musicStep = 0;
+        this.musicDucked = false;
+      }
+      ensure() {
+        if (this.muted) return;
+        if (!this.ctx) {
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          this.ctx = new AudioCtx();
+          this.engineOsc = this.ctx.createOscillator();
+          this.engineGain = this.ctx.createGain();
+          this.engineOsc.type = 'sawtooth';
+          this.engineOsc.frequency.value = 65;
+          this.engineGain.gain.value = 0.0001;
+          this.engineOsc.connect(this.engineGain);
+          this.engineGain.connect(this.ctx.destination);
+          this.engineOsc.start();
+        }
+        if (this.ctx.state === 'suspended') this.ctx.resume();
+        this.startMusic();
+      }
+      startMusic() {
+        if (!this.ctx || this.muted || this.musicInterval) return;
+        if (!this.musicGain) {
+          this.musicGain = this.ctx.createGain();
+          this.musicGain.gain.value = 0.0001;
+          this.musicGain.connect(this.ctx.destination);
+        }
+        this.musicGain.gain.setTargetAtTime(this.musicDucked ? 0.016 : 0.10, this.ctx.currentTime, 0.2);
+        this.playMusicStep();
+        this.musicInterval = window.setInterval(() => this.playMusicStep(), 170);
+      }
+      playMusicStep() {
+        if (!this.ctx || !this.musicGain || this.muted) return;
+        const now = this.ctx.currentTime;
+        const melody = [69, 72, 76, 79, 76, 72, 74, 79, 81, 79, 76, 72, 74, 76, 79, 83];
+        const midiToHz = (note) => 440 * Math.pow(2, (note - 69) / 12);
+        const step = this.musicStep % melody.length;
+        const playNote = (note, type, volume, duration) => {
+          const oscillator = this.ctx.createOscillator();
+          const envelope = this.ctx.createGain();
+          oscillator.type = type;
+          oscillator.frequency.setValueAtTime(midiToHz(note), now);
+          envelope.gain.setValueAtTime(0.0001, now);
+          envelope.gain.linearRampToValueAtTime(volume, now + 0.018);
+          envelope.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+          oscillator.connect(envelope);
+          envelope.connect(this.musicGain);
+          oscillator.start(now);
+          oscillator.stop(now + duration);
+        };
+        if (step % 2 === 0) playNote(melody[step], 'triangle', 0.34, 0.17);
+        if (step % 4 === 0) playNote([45, 45, 48, 43][Math.floor(step / 4)], 'sawtooth', 0.19, 0.3);
+        this.musicStep++;
+      }
+      setMusicDucked(ducked) {
+        this.musicDucked = ducked;
+        if (!this.musicGain || !this.ctx || this.muted) return;
+        this.musicGain.gain.setTargetAtTime(ducked ? 0.016 : 0.10, this.ctx.currentTime, 0.18);
+      }
+      stopMusic() {
+        if (this.musicInterval) {
+          window.clearInterval(this.musicInterval);
+          this.musicInterval = null;
+        }
+        if (this.musicGain && this.ctx) {
+          this.musicGain.gain.setTargetAtTime(0.0001, this.ctx.currentTime, 0.08);
+        }
+      }
+      setEngine(speedRatio, active) {
+        if (!this.ctx || !this.engineOsc || !this.engineGain) return;
+        if (this.muted || !active) {
+          this.engineGain.gain.setTargetAtTime(0.0001, this.ctx.currentTime, 0.08);
+          return;
+        }
+        this.engineOsc.frequency.setTargetAtTime(62 + Math.abs(speedRatio) * 115, this.ctx.currentTime, 0.06);
+        this.engineGain.gain.setTargetAtTime(0.015 + Math.abs(speedRatio) * 0.025, this.ctx.currentTime, 0.08);
+      }
+      tone(freq, dur = 0.14, type = 'triangle', vol = 0.12) {
+        if (this.muted) return;
+        this.ensure();
+        const o = this.ctx.createOscillator();
+        const g = this.ctx.createGain();
+        o.type = type;
+        o.frequency.value = freq;
+        g.gain.setValueAtTime(vol, this.ctx.currentTime);
+        g.gain.exponentialRampToValueAtTime(0.001, this.ctx.currentTime + dur);
+        o.connect(g);
+        g.connect(this.ctx.destination);
+        o.start();
+        o.stop(this.ctx.currentTime + dur);
+      }
+      click() { this.tone(540, 0.07, 'sine', 0.1); }
+      bump() { this.tone(120, 0.16, 'square', 0.12); }
+      tunnelIn() {
+        this.tone(330, 0.14, 'sine', 0.12);
+        setTimeout(() => this.tone(440, 0.18, 'sine', 0.12), 110);
+      }
+      correct() {
+        this.tone(587.33, 0.12, 'triangle', 0.14);
+        setTimeout(() => this.tone(880, 0.24, 'triangle', 0.14), 110);
+      }
+      wrong() {
+        this.tone(240, 0.18, 'sawtooth', 0.12);
+        setTimeout(() => this.tone(175, 0.26, 'sawtooth', 0.12), 150);
+      }
+      firework() {
+        if (this.muted) return;
+        this.ensure();
+        const now = this.ctx.currentTime;
+
+        const whistle = this.ctx.createOscillator();
+        const whistleGain = this.ctx.createGain();
+        whistle.type = 'triangle';
+        whistle.frequency.setValueAtTime(280, now);
+        whistle.frequency.exponentialRampToValueAtTime(1150, now + 0.3);
+        whistleGain.gain.setValueAtTime(0.0001, now);
+        whistleGain.gain.linearRampToValueAtTime(0.045, now + 0.08);
+        whistleGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.34);
+        whistle.connect(whistleGain);
+        whistleGain.connect(this.ctx.destination);
+        whistle.start(now);
+        whistle.stop(now + 0.36);
+
+        const sampleCount = Math.floor(this.ctx.sampleRate * 0.65);
+        const noiseBuffer = this.ctx.createBuffer(1, sampleCount, this.ctx.sampleRate);
+        const noiseData = noiseBuffer.getChannelData(0);
+        for (let i = 0; i < sampleCount; i++) noiseData[i] = Math.random() * 2 - 1;
+        const burst = this.ctx.createBufferSource();
+        const filter = this.ctx.createBiquadFilter();
+        const burstGain = this.ctx.createGain();
+        burst.buffer = noiseBuffer;
+        filter.type = 'lowpass';
+        filter.frequency.setValueAtTime(3600, now + 0.28);
+        filter.frequency.exponentialRampToValueAtTime(700, now + 0.85);
+        burstGain.gain.setValueAtTime(0.0001, now + 0.28);
+        burstGain.gain.linearRampToValueAtTime(0.13, now + 0.34);
+        burstGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.9);
+        burst.connect(filter);
+        filter.connect(burstGain);
+        burstGain.connect(this.ctx.destination);
+        burst.start(now + 0.28);
+        burst.stop(now + 0.92);
+      }
+    }
+    const sfx = new SoundEngine();
+
+    let hostSpeechRun = 0;
+    function speakHost(host, text) {
+      if (sfx.muted || !window.speechSynthesis || !window.SpeechSynthesisUtterance) return;
+      const speech = window.speechSynthesis;
+      const run = ++hostSpeechRun;
+      speech.cancel();
+
+      const chunks = text.match(/[^，。！？；：]+[，。！？；：]?/g) || [text];
+      const basePitch = {
+        猴子: 1.3, 公主: 1.4, 庫巴: 1.16, 烏龜: 1.32, 小精靈: 1.5,
+        馬力歐: 1.18, 嘿呵: 1.42, 瓦路易吉: 1.12
+      }[host.name] || 1.3;
+      const baseRate = host.name === '小精靈' || host.name === '嘿呵' ? 1.1
+        : host.name === '猴子' ? 1.08
+          : host.name === '公主' || host.name === '馬力歐' ? 1.02
+            : 1.04;
+      const voices = speech.getVoices();
+      const voice = voices.find((item) => item.lang.toLowerCase() === 'zh-tw') ||
+        voices.find((item) => item.lang.toLowerCase().startsWith('zh'));
+      let chunkIndex = 0;
+      sfx.setMusicDucked(true);
+      const speakNextChunk = () => {
+        if (run !== hostSpeechRun) return;
+        if (chunkIndex >= chunks.length) {
+          sfx.setMusicDucked(false);
+          return;
+        }
+        const chunk = chunks[chunkIndex];
+        const pitchShift = /[！？]/.test(chunk) ? 0.14 : chunkIndex % 2 === 0 ? 0.04 : -0.04;
+        const utterance = new window.SpeechSynthesisUtterance(chunk);
+        utterance.lang = 'zh-TW';
+        utterance.rate = baseRate + (/[！？]/.test(chunk) ? 0.04 : 0);
+        utterance.pitch = Math.max(0.85, Math.min(1.65, basePitch + pitchShift));
+        if (voice) utterance.voice = voice;
+        utterance.onend = () => {
+          if (run !== hostSpeechRun) return;
+          chunkIndex++;
+          window.setTimeout(speakNextChunk, /[！？。]/.test(chunk) ? 130 : 70);
+        };
+        utterance.onerror = (event) => {
+          if (run === hostSpeechRun) sfx.setMusicDucked(false);
+          console.warn('Question host speech failed.', event.error);
+        };
+        speech.speak(utterance);
+      };
+      speakNextChunk();
+    }
+
+    function stopHostSpeech() {
+      hostSpeechRun++;
+      if (window.speechSynthesis) window.speechSynthesis.cancel();
+      sfx.setMusicDucked(false);
+    }
+
+    // ================= 國文題庫（各難度 15 題，每局隨機抽 10 題） =================
+    const QUESTION_BANK = [
+      { q: '「望塵莫及」的意思最接近下列何者？', difficulty: '易', hint: '想像前面的車開超快，你只看得到灰塵追不上喔！', opts: ['A. 跑得太快揚起灰塵', 'B. 遠遠落後、難以追趕', 'C. 視力模糊看不清', 'D. 灰心喪志放棄'], ans: 1, exp: '「望塵莫及」指只見前面人跑起的塵土卻追不上，比喻差距極大。' },
+      { q: '下列哪組詞語皆為「狀聲詞」？', difficulty: '中', hint: '唸出來看看，哪一組聽起來像流水和下雨的聲音？', opts: ['A. 潺潺、淅瀝', 'B. 璀璨、皎潔', 'C. 躊躇、徘徊', 'D. 蓊鬱、蔥蘢'], ans: 0, exp: '「潺潺」形容流水聲，「淅瀝」形容雨聲或風聲，皆為狀聲詞。' },
+      { q: '「春風又綠江南岸」的「綠」字在此句的詞性轉品為何？', difficulty: '難', hint: '「綠」本來是顏色，這裡變成「吹綠了」的動作囉！', opts: ['A. 形容詞作動詞', 'B. 名詞作副詞', 'C. 動詞作形容詞', 'D. 副詞作名詞'], ans: 0, exp: '「綠」原為色彩形容詞，此處作使動／及物動詞「吹綠」。' },
+      { q: '「畫龍點睛」典故主要強調創作時的哪一環？', difficulty: '易', hint: '龍畫好了只差眼睛那一筆，代表什麼地方最重要？', opts: ['A. 色彩要鮮豔', 'B. 關鍵處加以點染使整體生動', 'C. 篇幅要夠長', 'D. 反覆修改標題'], ans: 1, exp: '出自張僧繇畫龍故事，指在最關鍵處加上一筆，使作品活靈活現。' },
+      { q: '下列成語何者與「讀書態度」無關？', difficulty: '易', hint: '想想看哪一個故事是在說「羊跑掉了趕快補洞」？', opts: ['A. 韋編三絕', 'B. 鑿壁偷光', 'C. 亡羊補牢', 'D. 手不釋卷'], ans: 2, exp: '「亡羊補牢」比喻出事後及時補救，其餘三者皆與勤學有關。' },
+      { q: '「明月松間照，清泉石上流」運用了哪種修辭？', difficulty: '中', hint: '比較上下兩句：「明月」對「清泉」、「松間」對「石上」！', opts: ['A. 誇飾', 'B. 對偶', 'C. 譬喻', 'D. 借代'], ans: 1, exp: '上下句結構工整、詞性相對（明月對清泉、松間對石上），屬對偶。' },
+      { q: '「杞人憂天」用來形容什麼心態？', difficulty: '易', hint: '有人整天擔心天空會不會掉下來，這是哪一種擔憂呢？', opts: ['A. 居安思危', 'B. 無根據的過度擔憂', 'C. 胸懷大志', 'D. 樂觀豁達'], ans: 1, exp: '比喻對不必要或不可能發生的事過度憂慮。' },
+      { q: '下列何者最能表現「謙遜」之意？', difficulty: '中', hint: '把自己比喻成「磚」，把別人的好意見比喻成「玉」。', opts: ['A. 班門弄斧', 'B. 拋磚引玉', 'C. 夸父逐日', 'D. 紙上談兵'], ans: 1, exp: '「拋磚引玉」謙稱提出粗淺意見，以引出他人高見。' },
+      { q: '「一舉兩得」與下列哪個成語意思最相近？', difficulty: '易', hint: '射出一支箭卻打中兩隻鳥，是不是跟做一件事有兩個收穫一樣？', opts: ['A. 一箭雙鵰', 'B. 緣木求魚', 'C. 刻舟求劍', 'D. 守株待兔'], ans: 0, exp: '「一箭雙鵰」與「一舉兩得」皆指做一件事同時獲得兩種好處。' },
+      { q: '「溫故而知新」強調學習時應具備何種能力？', difficulty: '中', hint: '「故」是以前學過的，「新」是新領悟的道理喔！', opts: ['A. 死記硬背', 'B. 溫習舊知並領悟新理', 'C. 只讀新書', 'D. 避免提問'], ans: 1, exp: '複習已學過的知識，從中獲得新的體會與理解。' },
+      { q: '「守株待兔」常用來比喻什麼？', difficulty: '易', hint: '農夫等著兔子再次撞上樹樁，想想他有沒有主動耕作？', opts: ['A. 做事勤奮不懈', 'B. 不主動努力，只想靠僥倖得到收穫', 'C. 善於觀察季節', 'D. 遇到困難立刻求助'], ans: 1, exp: '比喻不主動努力，存著僥倖心理，妄想不勞而獲。' },
+      { q: '朋友在你最需要幫忙時伸出援手，最適合用哪個成語形容？', difficulty: '易', hint: '天冷時送來炭火，正好解決眼前的急需。', opts: ['A. 雪中送炭', 'B. 火上加油', 'C. 雪上加霜', 'D. 袖手旁觀'], ans: 0, exp: '「雪中送炭」比喻在別人急需時給予物質或精神上的幫助。' },
+      { q: '「畫蛇添足」通常用來形容哪種行為？', difficulty: '易', hint: '蛇已經畫好了，卻又多添幾隻腳，結果反而壞了事。', opts: ['A. 做事有始有終', 'B. 多此一舉，反而弄巧成拙', 'C. 善用時間完成工作', 'D. 畫畫技巧高超'], ans: 1, exp: '比喻做了多餘的事，非但無益，反而不合適或壞了事。' },
+      { q: '明明知道事情的真相，卻假裝自己不知道，最接近哪個成語？', difficulty: '易', hint: '有人把耳朵遮住，就以為別人也聽不見鈴聲。', opts: ['A. 掩耳盜鈴', 'B. 亡羊補牢', 'C. 刻苦耐勞', 'D. 守口如瓶'], ans: 0, exp: '「掩耳盜鈴」比喻自己欺騙自己，以為別人也不知道。' },
+      { q: '「對牛彈琴」主要比喻什麼？', difficulty: '易', hint: '對著聽不懂琴聲的牛演奏，再想想這個比喻想提醒什麼。', opts: ['A. 演奏技巧十分高明', 'B. 對不懂道理的人講深奧道理，白費心力', 'C. 喜歡在戶外演奏', 'D. 音樂能讓動物安靜'], ans: 1, exp: '比喻對不懂道理的人講道理，或對不懂事理的人說高深內容。' },
+      { q: '「滴水穿石」最能表現哪種精神？', difficulty: '易', hint: '一滴水力量很小，但長久落在同一處也能穿石。', opts: ['A. 持之以恆、不斷努力', 'B. 做事只求速度', 'C. 遇到問題就改變目標', 'D. 依靠運氣成功'], ans: 0, exp: '比喻只要持續努力，力量雖小也能完成艱難的事。' },
+      { q: '做事一下想學畫畫，一下又想學音樂，常被形容為什麼？', difficulty: '易', hint: '心思分成三處、意念又分成兩邊，當然很難專心。', opts: ['A. 全神貫注', 'B. 三心二意', 'C. 一心一意', 'D. 專心致志'], ans: 1, exp: '「三心二意」形容意志不專一、猶豫不決。' },
+      { q: '「口若懸河」形容一個人怎麼樣？', difficulty: '易', hint: '說起話來像河水不停流下，猜猜他說話的情形。', opts: ['A. 沉默寡言', 'B. 說話流利、滔滔不絕', 'C. 說話含糊不清', 'D. 喜歡大聲唱歌'], ans: 1, exp: '比喻能言善道，說起話來滔滔不絕。' },
+      { q: '原本已經很困難，又遇到新的麻煩，最適合用哪個成語？', difficulty: '易', hint: '雪已經讓情況變糟，偏偏又加上一層霜。', opts: ['A. 雪中送炭', 'B. 雪上加霜', 'C. 雨過天青', 'D. 柳暗花明'], ans: 1, exp: '比喻接連遭受災難，使情況更加惡化。' },
+      { q: '「一目十行」通常形容什麼？', difficulty: '易', hint: '眼睛一下子能看過很多行文字，表示閱讀速度如何？', opts: ['A. 閱讀速度很快', 'B. 寫字非常工整', 'C. 每個字都看不懂', 'D. 一邊讀一邊抄寫'], ans: 0, exp: '形容閱讀速度很快。' },
+      { q: '「不恥下問」的意思是什麼？', difficulty: '中', hint: '就算對方的身分或學問不如自己，也願意虛心請教。', opts: ['A. 不願向任何人請教', 'B. 不以向地位或學問較低的人請教為羞恥', 'C. 只向老師提出問題', 'D. 對別人的問題感到不耐煩'], ans: 1, exp: '「不恥下問」指不以向地位、學問比自己低的人請教為恥。' },
+      { q: '「舉一反三」最能說明哪一種學習能力？', difficulty: '中', hint: '老師教會一個例子後，你也能推想到其他類似情況。', opts: ['A. 只記住單一答案', 'B. 從一個例子推知其他類似的事理', 'C. 不斷重複同一個錯誤', 'D. 遇到新題目就放棄'], ans: 1, exp: '比喻從已知的一件事類推，進而了解其他類似事物。' },
+      { q: '一個人先說「所有魚都會游泳」，又說「金魚不是魚」，前後說法不一致，最像哪個成語？', difficulty: '中', hint: '想想一個成語，故事裡有人同時稱讚自己的矛和盾。', opts: ['A. 自相矛盾', 'B. 畫龍點睛', 'C. 一舉兩得', 'D. 雪中送炭'], ans: 0, exp: '「自相矛盾」比喻自己的言行前後抵觸、不相一致。' },
+      { q: '「杯弓蛇影」常用來形容什麼？', difficulty: '中', hint: '把杯中的弓影誤看成蛇，因疑神疑鬼而自己嚇自己。', opts: ['A. 看見蛇就勇敢捕捉', 'B. 因疑神疑鬼而自相驚擾', 'C. 善於分辨弓和蛇', 'D. 喜歡收藏酒杯'], ans: 1, exp: '比喻因疑慮或恐懼而自相驚擾。' },
+      { q: '「背道而馳」的意思最接近哪一項？', difficulty: '中', hint: '兩個人朝著相反方向前進，距離只會越來越遠。', opts: ['A. 朝同一個方向努力', 'B. 行動方向和目標完全相反', 'C. 走得比別人快', 'D. 遇到岔路停下來'], ans: 1, exp: '比喻彼此方向和目的相反。' },
+      { q: '「一曝十寒」比喻哪種學習態度？', difficulty: '中', hint: '努力一天、休息十天，想想這樣能不能持續進步。', opts: ['A. 持續不斷地練習', 'B. 做事缺乏恆心，學習時勤時懶', 'C. 每天安排固定進度', 'D. 專心完成一項任務'], ans: 1, exp: '比喻做事沒有恆心，時而勤奮、時而懈怠。' },
+      { q: '句子「她的笑容像陽光一樣溫暖」主要使用哪種修辭？', difficulty: '中', hint: '句子用「像……一樣」把笑容和陽光作比較。', opts: ['A. 譬喻', 'B. 誇飾', 'C. 排比', 'D. 借代'], ans: 0, exp: '以「像陽光一樣」將笑容比作陽光，使用譬喻修辭。' },
+      { q: '「不但努力練習，而且主動請教老師」的「不但……而且……」表示什麼關係？', difficulty: '中', hint: '後半句不是轉折，而是在前一件事之外再加上一項。', opts: ['A. 因果', 'B. 轉折', 'C. 遞進', 'D. 假設'], ans: 2, exp: '「不但……而且……」用來逐層補充，表示遞進關係。' },
+      { q: '只看字面就判斷詞語意思，沒有理解實際含義，稱為什麼？', difficulty: '中', hint: '把「望文」和「生義」連起來想：只看文字表面就自行猜意思。', opts: ['A. 望文生義', 'B. 見義勇為', 'C. 觸類旁通', 'D. 引經據典'], ans: 0, exp: '「望文生義」指只根據字面牽強附會，不求確切含義。' },
+      { q: '聽到一點風吹草動就嚇得四處逃跑，最接近哪個成語？', difficulty: '中', hint: '古人聽見風聲、鶴叫，就以為追兵來了。', opts: ['A. 風聲鶴唳', 'B. 鶴立雞群', 'C. 聲東擊西', 'D. 風和日麗'], ans: 0, exp: '「風聲鶴唳」形容人在驚慌時疑神疑鬼，聽到一點聲音就害怕。' },
+      { q: '看到品德或才能比自己好的人，便希望向他看齊，稱為什麼？', difficulty: '中', hint: '看到值得學習的榜樣，就想讓自己也變得更好。', opts: ['A. 見賢思齊', 'B. 班門弄斧', 'C. 自暴自棄', 'D. 固步自封'], ans: 0, exp: '「見賢思齊」指看見賢能的人，便想著向他學習、看齊。' },
+      { q: '《史記》的作者是誰？', difficulty: '難', hint: '他是西漢史學家，忍辱完成一部記載上古至漢代的通史。', opts: ['A. 司馬遷', 'B. 司馬光', 'C. 班固', 'D. 司馬相如'], ans: 0, exp: '《史記》由西漢司馬遷撰寫，是中國重要的紀傳體通史。' },
+      { q: '下列哪一位不是「唐宋八大家」之一？', difficulty: '難', hint: '八大家都是唐宋古文家，找一位以詩歌聞名的唐代詩人。', opts: ['A. 韓愈', 'B. 柳宗元', 'C. 歐陽脩', 'D. 李白'], ans: 3, exp: '唐宋八大家包括韓愈、柳宗元及宋代六家；李白是唐代詩人，不在其中。' },
+      { q: '《詩經》「賦、比、興」中的「賦」主要指什麼？', difficulty: '難', hint: '「賦」不先借物比喻，而是直接敘述、鋪陳事情。', opts: ['A. 直接敘述或鋪陳事物', 'B. 用相似事物作比喻', 'C. 先寫其他事物以引出主題', 'D. 用反話表達相反意思'], ans: 0, exp: '「賦」是直接敘述或鋪陳；「比」是比喻；「興」是先言他物以引起所詠之詞。' },
+      { q: '「先天下之憂而憂，後天下之樂而樂」出自哪一篇文章？', difficulty: '難', hint: '這句名言出自范仲淹描寫洞庭湖樓臺的文章。', opts: ['A. 岳陽樓記', 'B. 醉翁亭記', 'C. 桃花源記', 'D. 出師表'], ans: 0, exp: '此句出自范仲淹的〈岳陽樓記〉，表達先憂後樂的胸襟。' },
+      { q: '「吾日三省吾身」中的「日」在句中表示什麼？', difficulty: '難', hint: '這裡的「日」不是被檢查的東西，而是說明反省的時間。', opts: ['A. 名詞作狀語，表示每天', 'B. 形容詞，表示明亮', 'C. 動詞，表示日出', 'D. 代名詞，指太陽'], ans: 0, exp: '「日」是名詞作狀語，修飾「省」，表示每天反省自己。' },
+      { q: '「學而不思則罔，思而不學則殆」主要提醒我們什麼？', difficulty: '難', hint: '只讀不思考會迷惘，只空想不學習也有危險。', opts: ['A. 學習和思考應該並重', 'B. 只要思考就不必讀書', 'C. 背誦比理解重要', 'D. 學習時應避免提問'], ans: 0, exp: '此句出自《論語》，提醒學習與思考必須兼顧。' },
+      { q: '「不以物喜，不以己悲」表達何種心境？', difficulty: '難', hint: '不因外在得失或個人遭遇，就大幅改變自己的心情。', opts: ['A. 不受外物得失影響，保持豁達', 'B. 對任何事情都漠不關心', 'C. 只在意自己的成敗', 'D. 遇到好事便十分驕傲'], ans: 0, exp: '出自〈岳陽樓記〉，指不因外物好壞或個人得失而或喜或悲。' },
+      { q: '「何陋之有？」是文言文中的哪一種句式？', difficulty: '難', hint: '一般語序可理解成「有何陋」，疑問詞被放到了動詞前面。', opts: ['A. 賓語前置', 'B. 被動句', 'C. 判斷句', 'D. 省略主語'], ans: 0, exp: '「何陋之有」即「有何陋」，疑問代詞「何陋」前置，屬賓語前置句。' },
+      { q: '〈桃花源記〉的作者是誰？', difficulty: '難', hint: '他是東晉詩人，也寫過〈五柳先生傳〉。', opts: ['A. 陶淵明', 'B. 王維', 'C. 蘇軾', 'D. 劉禹錫'], ans: 0, exp: '〈桃花源記〉作者是東晉文學家陶淵明。' },
+      { q: '「醉翁之意不在酒，在乎山水之間也」出自誰的作品？', difficulty: '難', hint: '作者是北宋文學家，這篇文章寫他在滁州遊山飲酒的情景。', opts: ['A. 歐陽脩', 'B. 范仲淹', 'C. 王安石', 'D. 柳宗元'], ans: 0, exp: '此句出自歐陽脩的〈醉翁亭記〉。' },
+      { q: '〈滕王閣序〉的作者是誰？', difficulty: '難', hint: '他是初唐四傑之一，年少時便寫下這篇名作。', opts: ['A. 王勃', 'B. 李白', 'C. 杜甫', 'D. 白居易'], ans: 0, exp: '〈滕王閣序〉作者是初唐文學家王勃。' },
+      { q: '〈出師表〉的作者是誰？', difficulty: '難', hint: '他是三國蜀漢丞相，寫文章勸諫後主並表明出師心志。', opts: ['A. 諸葛亮', 'B. 曹操', 'C. 劉備', 'D. 司馬懿'], ans: 0, exp: '〈出師表〉是三國時期諸葛亮上呈蜀漢後主的奏章。' },
+      { q: '《論語》「學而時習之」中的「之」指什麼？', difficulty: '難', hint: '「學了之後常常溫習它」，想想「它」代替了前面哪個內容。', opts: ['A. 所學的內容', 'B. 學習的時間', 'C. 孔子的弟子', 'D. 一種學習方法'], ans: 0, exp: '「之」是代名詞，指前面所學的內容或道理。' },
+      { q: '「知之為知之，不知為不知，是知也」主要強調什麼？', difficulty: '難', hint: '知道就承認知道，不知道也坦然承認，這是一種求學態度。', opts: ['A. 誠實面對自己的知識，不懂就承認', 'B. 遇到問題先猜答案', 'C. 只學自己已經會的內容', 'D. 不必向別人請教'], ans: 0, exp: '這句話出自《論語》，強調實事求是，誠實面對自己知道與不知道的事。' }
+    ];
+
+    const HOST_PROFILES = [
+      { name: '庫巴', kind: 'dragon', image: '圖檔/庫巴.png', aspect: 1.133, trim: 0xf2b544 },
+      { name: '公主', kind: 'royal', image: '圖檔/公主.jpg', aspect: 0.671, trim: 0xf06aa9 },
+      { name: '猴子', kind: 'gorilla', image: '圖檔/猴子.jpeg', aspect: 0.865, trim: 0xc76a3d },
+      { name: '烏龜', kind: 'turtle', image: '圖檔/烏龜.png', aspect: 0.667, trim: 0x55bb72 },
+      { name: '庫巴', kind: 'dragon', image: '圖檔/庫巴.png', aspect: 1.133, trim: 0xf2b544 },
+      { name: '公主', kind: 'royal', image: '圖檔/公主.jpg', aspect: 0.671, trim: 0xf06aa9 },
+      { name: '猴子', kind: 'gorilla', image: '圖檔/猴子.jpeg', aspect: 0.865, trim: 0xc76a3d },
+      { name: '烏龜', kind: 'turtle', image: '圖檔/烏龜.png', aspect: 0.667, trim: 0x55bb72 },
+      { name: '庫巴', kind: 'dragon', image: '圖檔/庫巴.png', aspect: 1.133, trim: 0xf2b544 },
+      { name: '公主', kind: 'royal', image: '圖檔/公主.jpg', aspect: 0.671, trim: 0xf06aa9 }
+    ];
+
+    const CHAR_SPECS = {
+      mario: {
+        name: '馬力歐', image: '圖檔/馬力歐.png',
+        intro: '蘑菇王國的超級國文大獎賽，我準備好了！答對十位守關者、衝過彩虹跑道的終點紅線，就能點亮城堡前的 3D 煙火！',
+        color: 0xef4444, accel: 34, maxSpeed: 24, turn: 2.5, bounce: 0.45
+      },
+      shyguy: {
+        name: '嘿呵', image: '圖檔/嘿呵.jpeg',
+        intro: '嘿嘿，障礙再多也難不倒我！我要答對十位守關者的國文考驗，第一個衝過彩虹終點，讓大城堡放起我的 3D 煙火！',
+        color: 0xf97316, accel: 42, maxSpeed: 23, turn: 3.1, bounce: 0.42
+      },
+      waluigi: {
+        name: '瓦路易吉', image: '圖檔/瓦路易吉.jpeg',
+        intro: '瓦路易吉要拿下這場大獎賽！十位守關者、重重障礙、彩虹跑道——我全都要突破，第一個衝線點亮專屬煙火！',
+        color: 0x7c3aed, accel: 36, maxSpeed: 28, turn: 2.6, bounce: 0.22
+      }
+    };
+    const DIFF_SPECS = {
+      easy:   { name: '簡單', speedMult: 0.9 },
+      normal: { name: '中等', speedMult: 1.0 },
+      hard:   { name: '困難', speedMult: 1.14 }
+    };
+
+    // ================= Three.js 場景初始化 =================
+    const canvas = document.getElementById('game-canvas');
+    let renderer;
+    try {
+      renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+    } catch (error) {
+      const errorPanel = document.getElementById('engine-load-error');
+      errorPanel.querySelector('h1').textContent = '無法啟動遊戲畫面';
+      errorPanel.querySelector('p').textContent =
+        '瀏覽器無法建立 WebGL 畫布，請使用支援 WebGL 的瀏覽器並確認硬體加速已開啟。';
+      errorPanel.classList.add('active');
+      console.error('WebGL renderer initialization failed.', error);
+      throw error;
+    }
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.shadowMap.enabled = true;
+
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x87ceeb);
+    scene.fog = new THREE.Fog(0x87ceeb, 85, 360);
+
+    const camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.2, 600);
+
+    const hemiLight = new THREE.HemisphereLight(0xffffff, 0x4ade80, 0.78);
+    scene.add(hemiLight);
+    const dirLight = new THREE.DirectionalLight(0xfffbeb, 1.25);
+    dirLight.position.set(45, 70, 35);
+    dirLight.castShadow = true;
+    scene.add(dirLight);
+
+    // 賽道常數（延長跑道、縮短隧道、隧道內 10 位關主單一直線且間隔 >= 5 步，1 步 = 2 單位）
+    const TRACK_HALF_W = 9.5;
+    const START_Z = 0;
+    const TUNNEL_GATE_Z = -88;
+    const TUNNEL_START_Z = -96;
+    const STEP_UNITS = 2;
+    const HOST_SPACING = 5 * STEP_UNITS; // 每 5 步一位關主
+    const TUNNEL_END_Z = TUNNEL_START_Z - HOST_SPACING * 10 - 12; // -208
+    const RAINBOW_START_Z = TUNNEL_END_Z - 6;
+    const FINISH_RED_LINE_Z = -290;
+
+    // 地面與跑道
+    const ground = new THREE.Mesh(
+      new THREE.PlaneGeometry(500, 600),
+      new THREE.MeshStandardMaterial({ color: 0x4ade80, roughness: 0.9 })
+    );
+    ground.rotation.x = -Math.PI / 2;
+    ground.position.set(0, -0.05, -140);
+    scene.add(ground);
+
+    const road = new THREE.Mesh(
+      new THREE.PlaneGeometry(TRACK_HALF_W * 2, 340),
+      new THREE.MeshStandardMaterial({ color: 0x27364b, roughness: 0.82, metalness: 0.08 })
+    );
+    road.rotation.x = -Math.PI / 2;
+    road.position.set(0, 0.02, -145);
+    scene.add(road);
+
+    const shoulderMat = new THREE.MeshBasicMaterial({ color: 0x35445a });
+    [-1, 1].forEach((side) => {
+      const shoulder = new THREE.Mesh(new THREE.PlaneGeometry(1.15, 340), shoulderMat);
+      shoulder.rotation.x = -Math.PI / 2;
+      shoulder.position.set(side * 8.15, 0.04, -145);
+      scene.add(shoulder);
+    });
+
+    function addRoadStripe(x, z, width, length, color, y = 0.065) {
+      const stripe = new THREE.Mesh(
+        new THREE.PlaneGeometry(width, length),
+        new THREE.MeshBasicMaterial({ color, toneMapped: false })
+      );
+      stripe.rotation.x = -Math.PI / 2;
+      stripe.position.set(x, y, z);
+      scene.add(stripe);
+    }
+
+    const edgeLineMat = new THREE.MeshBasicMaterial({ color: 0xf8fafc });
+    [-8.85, 8.85].forEach((x) => {
+      const line = new THREE.Mesh(new THREE.PlaneGeometry(0.22, 340), edgeLineMat);
+      line.rotation.x = -Math.PI / 2;
+      line.position.set(x, 0.055, -145);
+      scene.add(line);
+    });
+    for (let z = 6; z >= FINISH_RED_LINE_Z; z -= 10) {
+      const dash = new THREE.Mesh(
+        new THREE.PlaneGeometry(0.2, 4.6),
+        new THREE.MeshBasicMaterial({ color: 0xfde68a })
+      );
+      dash.rotation.x = -Math.PI / 2;
+      dash.position.set(0, 0.06, z);
+      scene.add(dash);
+    }
+    for (let z = 6; z >= FINISH_RED_LINE_Z; z -= 12) {
+      [-3.15, 3.15].forEach((x) => addRoadStripe(x, z, 0.14, 3.6, 0xe2e8f0));
+    }
+
+    const curbMaterials = [
+      new THREE.MeshBasicMaterial({ color: 0xef4444, toneMapped: false }),
+      new THREE.MeshBasicMaterial({ color: 0xf8fafc, toneMapped: false })
+    ];
+    for (let z = 6, index = 0; z >= FINISH_RED_LINE_Z; z -= 6, index++) {
+      [-1, 1].forEach((side) => {
+        const curb = new THREE.Mesh(new THREE.PlaneGeometry(0.62, 3.0), curbMaterials[index % 2]);
+        curb.rotation.x = -Math.PI / 2;
+        curb.position.set(side * 8.15, 0.075, z);
+        scene.add(curb);
+      });
+    }
+
+    const edgeLightMaterials = [
+      new THREE.MeshBasicMaterial({ color: 0x67e8f9, toneMapped: false }),
+      new THREE.MeshBasicMaterial({ color: 0xfef3c7, toneMapped: false })
+    ];
+    for (let z = 2, index = 0; z >= FINISH_RED_LINE_Z; z -= 16, index++) {
+      [-1, 1].forEach((side) => {
+        const marker = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.08, 0.9), edgeLightMaterials[index % 2]);
+        marker.position.set(side * 8.88, 0.12, z);
+        scene.add(marker);
+      });
+    }
+
+    for (let i = 0; i < 14; i++) {
+      addRoadStripe(
+        -TRACK_HALF_W + (i + 0.5) * (TRACK_HALF_W * 2 / 14),
+        -5,
+        TRACK_HALF_W * 2 / 14,
+        1.15,
+        i % 2 === 0 ? 0xf8fafc : 0x172033,
+        0.07
+      );
+    }
+
+    // 彩虹地板（最後一段隧道出口後）
+    const rainbowColors = [0xff4d4d, 0xffa94d, 0xffe066, 0x69db7c, 0x4dabf7, 0x9775fa];
+    rainbowColors.forEach((col, i) => {
+      const strip = new THREE.Mesh(
+        new THREE.PlaneGeometry(TRACK_HALF_W * 2, (RAINBOW_START_Z - FINISH_RED_LINE_Z) / rainbowColors.length),
+        new THREE.MeshBasicMaterial({ color: col })
+      );
+      strip.rotation.x = -Math.PI / 2;
+      const len = (RAINBOW_START_Z - FINISH_RED_LINE_Z) / rainbowColors.length;
+      strip.position.set(0, 0.05, RAINBOW_START_Z - (i + 0.5) * len);
+      scene.add(strip);
+    });
+
+    // 終點紅線（必須碰到或越過才算過關）
+    const redLine = new THREE.Mesh(
+      new THREE.PlaneGeometry(TRACK_HALF_W * 2, 2.2),
+      new THREE.MeshBasicMaterial({ color: 0xff002b })
+    );
+    redLine.rotation.x = -Math.PI / 2;
+    redLine.position.set(0, 0.12, FINISH_RED_LINE_Z);
+    scene.add(redLine);
+
+    // 兩側紅白護欄與反光路標
+    for (let z = 10; z >= FINISH_RED_LINE_Z - 10; z -= 6) {
+      const isRed = Math.abs(Math.floor(z / 6)) % 2 === 0;
+      const mat = new THREE.MeshStandardMaterial({ color: isRed ? 0xef4444 : 0xf8fafc });
+      [-TRACK_HALF_W - 0.5, TRACK_HALF_W + 0.5].forEach((x) => {
+        const rail = new THREE.Mesh(new THREE.BoxGeometry(1, 1.3, 5.6), mat);
+        rail.position.set(x, 0.65, z);
+        scene.add(rail);
+
+        const reflector = new THREE.Mesh(
+          new THREE.BoxGeometry(0.08, 0.28, 0.42),
+          new THREE.MeshBasicMaterial({ color: isRed ? 0xffc857 : 0x7dd3fc })
+        );
+        reflector.position.set(x - Math.sign(x) * 0.52, 0.92, z);
+        scene.add(reflector);
+      });
+    }
+
+    // 暗色圓拱隧道，內部以小型壁燈照明
+    const tunnelLen = TUNNEL_START_Z - TUNNEL_END_Z;
+    const tunnelGroup = new THREE.Group();
+    const archMat = new THREE.MeshStandardMaterial({
+      color: 0x111827,
+      roughness: 0.92,
+      metalness: 0.12,
+      side: THREE.DoubleSide
+    });
+    const arch = new THREE.Mesh(
+      new THREE.CylinderGeometry(10.2, 10.2, tunnelLen, 40, 1, true, -Math.PI / 2, Math.PI),
+      archMat
+    );
+    arch.rotation.x = -Math.PI / 2;
+    arch.position.set(0, 0, (TUNNEL_START_Z + TUNNEL_END_Z) / 2);
+    tunnelGroup.add(arch);
+
+    const tunnelFloor = new THREE.Mesh(
+      new THREE.PlaneGeometry(TRACK_HALF_W * 2, tunnelLen),
+      new THREE.MeshBasicMaterial({ color: 0x101827 })
+    );
+    tunnelFloor.rotation.x = -Math.PI / 2;
+    tunnelFloor.position.set(0, 0.045, (TUNNEL_START_Z + TUNNEL_END_Z) / 2);
+    tunnelGroup.add(tunnelFloor);
+
+    for (let z = TUNNEL_START_Z - 10; z >= TUNNEL_END_Z + 6; z -= 20) {
+      [-6.4, 6.4].forEach((x) => {
+        const lamp = new THREE.Mesh(
+          new THREE.SphereGeometry(0.24, 12, 8),
+          new THREE.MeshStandardMaterial({
+            color: 0xffe6a3,
+            emissive: 0xffb52e,
+            emissiveIntensity: 1.6
+          })
+        );
+        lamp.position.set(x, 7.55, z);
+        tunnelGroup.add(lamp);
+
+        const light = new THREE.PointLight(0xffca68, 1.25, 23, 1.7);
+        light.position.set(x, 7.35, z);
+        tunnelGroup.add(light);
+      });
+    }
+
+    const entranceArch = new THREE.Mesh(
+      new THREE.TorusGeometry(9.85, 0.48, 12, 48, Math.PI),
+      new THREE.MeshStandardMaterial({ color: 0x38bdf8, emissive: 0x0284c7, emissiveIntensity: 0.5 })
+    );
+    entranceArch.position.set(0, 0.12, TUNNEL_START_Z + 0.5);
+    tunnelGroup.add(entranceArch);
+    scene.add(tunnelGroup);
+
+    // 終點豪華城堡
+    const castle = new THREE.Group();
+    const CASTLE_Z = FINISH_RED_LINE_Z - 25;
+    const stoneMat = new THREE.MeshStandardMaterial({ color: 0xf3e7d0, roughness: 0.72 });
+    const trimMat = new THREE.MeshStandardMaterial({ color: 0xf4c95d, metalness: 0.42, roughness: 0.32 });
+    const roofMat = new THREE.MeshStandardMaterial({ color: 0x8e3156, roughness: 0.62 });
+    const windowMat = new THREE.MeshStandardMaterial({
+      color: 0xfff0a8,
+      emissive: 0xffb83f,
+      emissiveIntensity: 1.35
+    });
+    const castlePart = (geometry, material, x, y, z) => {
+      const mesh = new THREE.Mesh(geometry, material);
+      mesh.position.set(x, y, z);
+      castle.add(mesh);
+      return mesh;
+    };
+
+    castlePart(new THREE.BoxGeometry(25, 20, 15), stoneMat, 0, 10, CASTLE_Z);
+    castlePart(new THREE.BoxGeometry(10, 14, 13), stoneMat, -16, 7, CASTLE_Z);
+    castlePart(new THREE.BoxGeometry(10, 14, 13), stoneMat, 16, 7, CASTLE_Z);
+    castlePart(new THREE.BoxGeometry(27, 0.65, 16), trimMat, 0, 19.8, CASTLE_Z);
+
+    const mainRoof = castlePart(new THREE.ConeGeometry(13, 9, 4), roofMat, 0, 24.2, CASTLE_Z);
+    mainRoof.rotation.y = Math.PI / 4;
+    castlePart(
+      new THREE.BoxGeometry(6.6, 8.5, 0.7),
+      new THREE.MeshStandardMaterial({ color: 0x43263d, roughness: 0.5 }),
+      0, 4.25, CASTLE_Z + 7.85
+    );
+    castlePart(new THREE.BoxGeometry(7.5, 0.55, 0.9), trimMat, 0, 8.8, CASTLE_Z + 7.8);
+    const gateArch = castlePart(
+      new THREE.TorusGeometry(3.55, 0.42, 10, 32, Math.PI),
+      trimMat, 0, 8.45, CASTLE_Z + 8.05
+    );
+
+    [-7.8, 7.8].forEach((x) => {
+      castlePart(new THREE.BoxGeometry(2.2, 4.2, 0.5), windowMat, x, 12.2, CASTLE_Z + 7.7);
+      castlePart(new THREE.BoxGeometry(2.7, 0.35, 0.7), trimMat, x, 14.35, CASTLE_Z + 7.65);
+      castlePart(new THREE.BoxGeometry(0.28, 4.5, 0.65), trimMat, x, 12.1, CASTLE_Z + 7.4);
+    });
+
+    for (let i = -4; i <= 4; i++) {
+      castlePart(
+        new THREE.BoxGeometry(1.7, 1.15, 1.3),
+        trimMat,
+        i * 2.8, 20.7, CASTLE_Z + 7.8
+      );
+    }
+
+    [-16, -11, 11, 16].forEach((x, index) => {
+      const frontZ = CASTLE_Z + (Math.abs(x) > 14 ? 4.8 : 5.7);
+      castlePart(new THREE.CylinderGeometry(2.2, 2.55, 25, 16), stoneMat, x, 12.5, frontZ);
+      castlePart(new THREE.CylinderGeometry(2.38, 2.38, 0.55, 16), trimMat, x, 24.8, frontZ);
+      const towerRoof = castlePart(new THREE.ConeGeometry(3.05, 6.4, 8), roofMat, x, 28.1, frontZ);
+      towerRoof.rotation.y = Math.PI / 8;
+      castlePart(new THREE.SphereGeometry(0.34, 12, 10), trimMat, x, 31.3, frontZ);
+
+      const window = castlePart(
+        new THREE.BoxGeometry(0.72, 2.2, 0.22),
+        windowMat,
+        x, 12.8, frontZ + 2.18
+      );
+      window.rotation.z = index % 2 ? 0.04 : -0.04;
+    });
+
+    for (let i = -2; i <= 2; i++) {
+      castlePart(
+        new THREE.BoxGeometry(2.8, 1.1, 1.3),
+        stoneMat,
+        i * 4.7, 21, CASTLE_Z + 0.2
+      );
+    }
+    for (let i = 0; i < 4; i++) {
+      const step = castlePart(
+        new THREE.BoxGeometry(9.5, 0.55, 2.1),
+        i % 2 ? stoneMat : trimMat,
+        0, 0.35 + i * 0.48, CASTLE_Z + 10.2 + i * 1.75
+      );
+      step.receiveShadow = true;
+    }
+    castlePart(new THREE.SphereGeometry(1.05, 16, 12), trimMat, 0, 16.4, CASTLE_Z + 8.1);
+    const castleGlow = new THREE.PointLight(0xffc857, 1.6, 30);
+    castleGlow.position.set(0, 13.5, CASTLE_Z + 10);
+    castle.add(castleGlow);
+    scene.add(castle);
+
+    // 5 隻奇諾比奧障礙（含中央車道配置，實體碰撞）
+    const toads = [];
+    const toadCoords = [
+      [0, -24], [-4.5, -40], [4.2, -55], [0, -68], [-3.8, -79]
+    ];
+    toadCoords.forEach(([x, z]) => {
+      const g = new THREE.Group();
+      const body = new THREE.Mesh(new THREE.SphereGeometry(0.95, 16, 16), new THREE.MeshStandardMaterial({ color: 0xffffff }));
+      body.scale.set(1, 0.9, 0.9);
+      body.position.y = 0.9;
+      const cap = new THREE.Mesh(new THREE.SphereGeometry(1.25, 18, 14, 0, Math.PI * 2, 0, Math.PI * 0.6), new THREE.MeshStandardMaterial({ color: 0xef4444 }));
+      cap.position.y = 1.65;
+      g.add(body, cap);
+      const eyeWhite = new THREE.MeshStandardMaterial({ color: 0xffffff });
+      const pupil = new THREE.MeshStandardMaterial({ color: 0x172033 });
+      const blush = new THREE.MeshStandardMaterial({ color: 0xfda4af });
+      const shoeMat = new THREE.MeshStandardMaterial({ color: 0x8b5e3c, roughness: 0.85 });
+      [-1, 1].forEach((side) => {
+        const eye = new THREE.Mesh(new THREE.SphereGeometry(0.22, 12, 10), eyeWhite);
+        eye.position.set(side * 0.28, 1.13, 0.91);
+        g.add(eye);
+        const eyePupil = new THREE.Mesh(new THREE.SphereGeometry(0.1, 10, 8), pupil);
+        eyePupil.position.set(side * 0.28, 1.12, 1.1);
+        g.add(eyePupil);
+        const cheek = new THREE.Mesh(new THREE.SphereGeometry(0.16, 10, 8), blush);
+        cheek.scale.set(1.25, 0.75, 0.45);
+        cheek.position.set(side * 0.58, 0.9, 0.75);
+        g.add(cheek);
+        const hand = new THREE.Mesh(new THREE.SphereGeometry(0.27, 10, 8), eyeWhite);
+        hand.position.set(side * 1.0, 0.88, 0.08);
+        g.add(hand);
+        const shoe = new THREE.Mesh(new THREE.SphereGeometry(0.36, 12, 8), shoeMat);
+        shoe.scale.set(1.2, 0.7, 1.4);
+        shoe.position.set(side * 0.48, 0.16, 0.15);
+        g.add(shoe);
+      });
+      const smile = new THREE.Mesh(
+        new THREE.TorusGeometry(0.2, 0.035, 6, 14, Math.PI),
+        new THREE.MeshBasicMaterial({ color: 0x713f3f })
+      );
+      smile.rotation.z = Math.PI;
+      smile.position.set(0, 0.91, 0.99);
+      g.add(smile);
+      [-1, 1].forEach((side) => {
+        const spot = new THREE.Mesh(new THREE.SphereGeometry(0.2, 10, 8), eyeWhite);
+        spot.scale.set(1, 0.72, 0.38);
+        spot.position.set(side * 0.64, 2.12, 1.16);
+        g.add(spot);
+      });
+      g.position.set(x, 0, z);
+      scene.add(g);
+      toads.push({ group: g, radius: 1.55 });
+    });
+
+    const hostPortraitTextures = new Map();
+    function makeHostPortrait(profile, idx) {
+      const group = new THREE.Group();
+      const podium = new THREE.Mesh(
+        new THREE.CylinderGeometry(1.35, 1.5, 0.45, 24),
+        new THREE.MeshStandardMaterial({ color: profile.trim, metalness: 0.38, roughness: 0.34 })
+      );
+      podium.position.y = 0.24;
+      group.add(podium);
+
+      const portraitHeight = 4.5;
+      const portraitWidth = portraitHeight * profile.aspect;
+      const frame = new THREE.Mesh(
+        new THREE.BoxGeometry(portraitWidth + 0.36, portraitHeight + 0.36, 0.16),
+        new THREE.MeshStandardMaterial({
+          color: profile.trim,
+          emissive: profile.trim,
+          emissiveIntensity: 0.12,
+          metalness: 0.28,
+          roughness: 0.38
+        })
+      );
+      frame.position.set(0, 2.8, -0.16);
+      group.add(frame);
+
+      const backing = new THREE.Mesh(
+        new THREE.PlaneGeometry(portraitWidth, portraitHeight),
+        new THREE.MeshBasicMaterial({ color: 0xffffff })
+      );
+      backing.position.set(0, 2.8, -0.06);
+      group.add(backing);
+
+      let texture = hostPortraitTextures.get(profile.image);
+      if (!texture) {
+        texture = new THREE.TextureLoader().load(
+          profile.image,
+          undefined,
+          undefined,
+          (error) => console.error(`Unable to load host portrait: ${profile.image}`, error)
+        );
+        texture.colorSpace = THREE.SRGBColorSpace;
+        hostPortraitTextures.set(profile.image, texture);
+      }
+      const portrait = new THREE.Mesh(
+        new THREE.PlaneGeometry(portraitWidth, portraitHeight),
+        new THREE.MeshBasicMaterial({
+          map: texture,
+          transparent: true,
+          alphaTest: 0.02,
+          side: THREE.DoubleSide,
+          depthWrite: false
+        })
+      );
+      portrait.position.set(0, 2.8, 0.04);
+      group.add(portrait);
+
+      const labelCanvas = document.createElement('canvas');
+      labelCanvas.width = 256;
+      labelCanvas.height = 72;
+      const labelContext = labelCanvas.getContext('2d');
+      labelContext.fillStyle = 'rgba(15,23,42,0.92)';
+      labelContext.fillRect(8, 8, 240, 56);
+      labelContext.strokeStyle = '#facc15';
+      labelContext.lineWidth = 4;
+      labelContext.strokeRect(8, 8, 240, 56);
+      labelContext.fillStyle = '#fff';
+      labelContext.font = 'bold 28px sans-serif';
+      labelContext.textAlign = 'center';
+      labelContext.textBaseline = 'middle';
+      labelContext.fillText(`${idx + 1}. ${profile.name}`, 128, 36);
+      const label = new THREE.Sprite(new THREE.SpriteMaterial({
+        map: new THREE.CanvasTexture(labelCanvas),
+        depthWrite: false
+      }));
+      label.scale.set(4.2, 1.18, 1);
+      label.position.set(0, 5.58, 0.18);
+      group.add(label);
+
+      const z = TUNNEL_START_Z - 14 - idx * HOST_SPACING;
+      group.position.set(0, 0, z);
+      scene.add(group);
+      return { idx, name: profile.name, image: profile.image, mesh: group, z, answered: false, radius: 2.35 };
+    }
+
+    // 隧道關主優先使用專案提供的角色圖，無圖片時保留程序化造型備援
+    function makeHostCharacter(profile, idx) {
+      if (profile.image) return makeHostPortrait(profile, idx);
+
+      const group = new THREE.Group();
+      const podium = new THREE.Mesh(
+        new THREE.CylinderGeometry(1.35, 1.5, 0.45, 24),
+        new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.35, roughness: 0.55 })
+      );
+      podium.position.y = 0.24;
+      group.add(podium);
+
+      const addPart = (geometry, color, position, scale) => {
+        const part = new THREE.Mesh(
+          geometry,
+          new THREE.MeshStandardMaterial({ color, roughness: 0.72 })
+        );
+        part.position.set(position[0], position[1], position[2]);
+        part.scale.set(scale[0], scale[1], scale[2]);
+        group.add(part);
+        return part;
+      };
+
+      if (profile.kind === 'dragon') {
+        addPart(new THREE.SphereGeometry(1, 18, 14), 0x16a085, [0, 1.05, 0], [1.05, 1.05, 0.85]);
+        addPart(new THREE.SphereGeometry(0.9, 18, 14), 0x41b883, [0, 2.45, 0.12], [0.95, 0.9, 0.85]);
+        addPart(new THREE.SphereGeometry(0.48, 16, 12), 0xf3c979, [0, 2.18, 0.82], [1.1, 0.58, 0.55]);
+        addPart(new THREE.SphereGeometry(0.78, 16, 12), 0x8e5a3c, [0, 1.55, -0.62], [1.12, 1.0, 0.38]);
+        [-1, 1].forEach((side) => {
+          const horn = new THREE.Mesh(
+            new THREE.ConeGeometry(0.27, 0.82, 8),
+            new THREE.MeshStandardMaterial({ color: 0xffe6a3, roughness: 0.7 })
+          );
+          horn.position.set(side * 0.62, 3.16, 0.05);
+          horn.rotation.z = side * -0.35;
+          group.add(horn);
+          addPart(new THREE.SphereGeometry(0.16, 10, 8), 0xf8fafc, [side * 0.3, 2.57, 0.82], [0.17, 0.2, 0.1]);
+          addPart(new THREE.SphereGeometry(0.08, 8, 8), 0x172033, [side * 0.3, 2.57, 0.92], [0.07, 0.1, 0.05]);
+          const spike = new THREE.Mesh(
+            new THREE.ConeGeometry(0.24, 0.65, 8),
+            new THREE.MeshStandardMaterial({ color: 0xf4c95d, roughness: 0.7 })
+          );
+          spike.position.set(side * 0.9, 1.35, -0.45);
+          spike.rotation.z = side * -Math.PI / 2;
+          group.add(spike);
+        });
+      } else if (profile.kind === 'royal') {
+        addPart(new THREE.ConeGeometry(1.12, 2.05, 20), 0xd96bb5, [0, 1.12, 0], [1, 1, 0.82]);
+        addPart(new THREE.SphereGeometry(0.82, 18, 14), 0xffd5bd, [0, 2.55, 0.08], [0.85, 0.96, 0.78]);
+        addPart(new THREE.SphereGeometry(0.38, 14, 12), 0xf4c95d, [0, 2.97, -0.02], [1.9, 0.5, 0.86]);
+        [-0.62, 0.62].forEach((side) => {
+          addPart(new THREE.SphereGeometry(0.33, 12, 10), 0xf2c85b, [side * 0.78, 2.52, -0.2], [0.62, 1.15, 0.62]);
+          const crownPoint = new THREE.Mesh(
+            new THREE.ConeGeometry(0.17, 0.48, 6),
+            new THREE.MeshStandardMaterial({ color: 0xffd44f, metalness: 0.35 })
+          );
+          crownPoint.position.set(side * 0.34, 3.28, 0.02);
+          group.add(crownPoint);
+        });
+      } else if (profile.kind === 'gorilla') {
+        addPart(new THREE.SphereGeometry(1, 18, 14), 0x754c35, [0, 1.3, 0], [1.35, 1.18, 0.95]);
+        addPart(new THREE.SphereGeometry(0.86, 18, 14), 0x754c35, [0, 2.62, 0.05], [1.0, 0.95, 0.86]);
+        addPart(new THREE.SphereGeometry(0.56, 16, 12), 0xd7b28b, [0, 2.39, 0.76], [1.1, 0.64, 0.38]);
+        addPart(new THREE.BoxGeometry(0.62, 0.62, 0.18), 0x39a6a3, [0, 1.9, 0.86], [1, 1, 1]);
+        [-1, 1].forEach((side) => {
+          addPart(new THREE.SphereGeometry(0.55, 14, 12), 0x754c35, [side * 1.05, 1.35, 0.02], [0.75, 1.25, 0.8]);
+        });
+      } else {
+        addPart(new THREE.SphereGeometry(0.95, 18, 14), 0x53a66f, [0, 1.12, 0], [1.0, 0.95, 0.82]);
+        addPart(new THREE.SphereGeometry(0.82, 18, 14), 0x7bc96f, [0, 2.4, 0.1], [0.92, 0.88, 0.84]);
+        addPart(new THREE.SphereGeometry(0.8, 16, 12), 0x26734d, [0, 1.45, -0.56], [1.2, 1.15, 0.44]);
+        addPart(new THREE.SphereGeometry(0.42, 14, 10), 0xf1d28c, [0, 2.18, 0.8], [1.1, 0.54, 0.42]);
+        [-1, 1].forEach((side) => {
+          addPart(new THREE.SphereGeometry(0.42, 12, 10), 0x53a66f, [side * 0.95, 0.55, 0], [0.8, 0.65, 0.9]);
+        });
+      }
+
+      const faceStyle = {
+        dragon: { centerY: 2.45, centerZ: 0.12, radiusX: 0.95, radiusY: 0.9, radiusZ: 0.85, eyeY: 2.63, eyeX: 0.3, cheekY: 2.26, cheekX: 0.62, noseY: 2.22, noseZ: 1.27, noseColor: 0xf3c979, mouthY: 1.98, mouthZ: 1.22 },
+        royal: { centerY: 2.55, centerZ: 0.08, radiusX: 0.697, radiusY: 0.787, radiusZ: 0.64, eyeY: 2.7, eyeX: 0.25, cheekY: 2.34, cheekX: 0.48, noseY: 2.36, noseColor: 0xf0a9a9, mouthY: 2.13 },
+        gorilla: { centerY: 2.62, centerZ: 0.05, radiusX: 0.86, radiusY: 0.817, radiusZ: 0.74, eyeY: 2.83, eyeX: 0.3, cheekY: 2.24, cheekX: 0.64, noseY: 2.43, noseZ: 1.13, noseColor: 0x9b6b48, mouthY: 2.17, mouthZ: 1.08 },
+        turtle: { centerY: 2.4, centerZ: 0.1, radiusX: 0.754, radiusY: 0.722, radiusZ: 0.689, eyeY: 2.62, eyeX: 0.25, cheekY: 2.12, cheekX: 0.5, noseY: 2.18, noseZ: 0.98, noseColor: 0xf1d28c, mouthY: 1.99, mouthZ: 0.95 }
+      }[profile.kind];
+      const faceSurfaceZ = (x, y) => {
+        const depth = 1 - (x / faceStyle.radiusX) ** 2 -
+          ((y - faceStyle.centerY) / faceStyle.radiusY) ** 2;
+        return faceStyle.centerZ + faceStyle.radiusZ * Math.sqrt(Math.max(0.12, depth));
+      };
+      [-1, 1].forEach((side) => {
+        const eyeX = side * faceStyle.eyeX;
+        const eyeZ = faceSurfaceZ(eyeX, faceStyle.eyeY);
+        addPart(new THREE.SphereGeometry(0.15, 12, 10), 0xf8fafc, [eyeX, faceStyle.eyeY, eyeZ + 0.025], [1, 1.15, 0.62]);
+        addPart(new THREE.SphereGeometry(0.075, 10, 8), 0x172033, [eyeX, faceStyle.eyeY, eyeZ + 0.12], [0.82, 1, 0.58]);
+        const cheekX = side * faceStyle.cheekX;
+        addPart(
+          new THREE.SphereGeometry(0.17, 10, 8),
+          0xf59aa8,
+          [cheekX, faceStyle.cheekY, faceSurfaceZ(cheekX, faceStyle.cheekY) + 0.035],
+          [1.15, 0.72, 0.38]
+        );
+      });
+      const noseZ = faceStyle.noseZ || faceSurfaceZ(0, faceStyle.noseY) + 0.04;
+      addPart(new THREE.SphereGeometry(0.11, 12, 10), faceStyle.noseColor, [0, faceStyle.noseY, noseZ], [0.9, 0.72, 0.82]);
+      const smileZ = faceStyle.mouthZ || faceSurfaceZ(0, faceStyle.mouthY) + 0.025;
+      const smile = addPart(
+        new THREE.TorusGeometry(0.23, 0.035, 6, 14, Math.PI),
+        0x713f3f,
+        [0, faceStyle.mouthY, smileZ],
+        [1, 1, 1]
+      );
+      smile.rotation.z = Math.PI;
+
+      const labelCanvas = document.createElement('canvas');
+      labelCanvas.width = 256;
+      labelCanvas.height = 72;
+      const labelContext = labelCanvas.getContext('2d');
+      labelContext.fillStyle = 'rgba(15,23,42,0.9)';
+      labelContext.fillRect(8, 8, 240, 56);
+      labelContext.strokeStyle = '#facc15';
+      labelContext.lineWidth = 4;
+      labelContext.strokeRect(8, 8, 240, 56);
+      labelContext.fillStyle = '#fff';
+      labelContext.font = 'bold 28px sans-serif';
+      labelContext.textAlign = 'center';
+      labelContext.textBaseline = 'middle';
+      labelContext.fillText(`${idx + 1}. ${profile.name}`, 128, 36);
+      const label = new THREE.Sprite(new THREE.SpriteMaterial({
+        map: new THREE.CanvasTexture(labelCanvas),
+        depthWrite: false
+      }));
+      label.scale.set(4.8, 1.35, 1);
+      label.position.y = 4.45;
+      group.add(label);
+
+      const z = TUNNEL_START_Z - 14 - idx * HOST_SPACING;
+      group.position.set(0, 0, z);
+      scene.add(group);
+      return { idx, name: profile.name, image: profile.image, mesh: group, z, answered: false, radius: 2.35 };
+    }
+
+    const hosts = HOST_PROFILES.map(makeHostCharacter);
+
+    // 有包圍車身與明確前後方向的卡丁車
+    const kart = new THREE.Group();
+    const paint = new THREE.MeshStandardMaterial({ color: 0xef4444, metalness: 0.38, roughness: 0.32 });
+    const chassis = new THREE.Mesh(new THREE.BoxGeometry(2.05, 0.72, 3.15), paint);
+    chassis.position.y = 0.62;
+    kart.add(chassis);
+
+    const nose = new THREE.Mesh(
+      new THREE.BoxGeometry(1.45, 0.32, 1.25),
+      new THREE.MeshStandardMaterial({ color: 0xfbbf24, metalness: 0.25, roughness: 0.3 })
+    );
+    nose.position.set(0, 0.95, -0.82);
+    kart.add(nose);
+    const bumper = new THREE.Mesh(
+      new THREE.BoxGeometry(2.15, 0.2, 0.28),
+      new THREE.MeshStandardMaterial({ color: 0xe2e8f0, metalness: 0.65, roughness: 0.25 })
+    );
+    bumper.position.set(0, 0.35, -1.68);
+    kart.add(bumper);
+
+    const tireMat = new THREE.MeshStandardMaterial({ color: 0x111827, roughness: 0.88 });
+    const hubMat = new THREE.MeshStandardMaterial({ color: 0xcbd5e1, metalness: 0.78, roughness: 0.24 });
+    [-1, 1].forEach((side) => {
+      [-1, 1].forEach((axle) => {
+        const tire = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.42, 0.34, 20), tireMat);
+        tire.rotation.z = Math.PI / 2;
+        tire.position.set(side * 1.08, 0.43, axle * 1.03);
+        kart.add(tire);
+        const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.22, 0.37, 16), hubMat);
+        hub.rotation.z = Math.PI / 2;
+        hub.position.copy(tire.position);
+        kart.add(hub);
+      });
+    });
+
+    const seat = new THREE.Mesh(
+      new THREE.BoxGeometry(1.15, 0.92, 0.62),
+      new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.75 })
+    );
+    seat.position.set(0, 0.96, 0.56);
+    kart.add(seat);
+    const spoiler = new THREE.Mesh(new THREE.BoxGeometry(1.85, 0.17, 0.38), hubMat);
+    spoiler.position.set(0, 1.22, 1.48);
+    kart.add(spoiler);
+    [-0.62, 0.62].forEach((x) => {
+      const lens = new THREE.Mesh(
+        new THREE.SphereGeometry(0.19, 12, 10),
+        new THREE.MeshStandardMaterial({ color: 0xfff7cc, emissive: 0xffd166, emissiveIntensity: 1.2 })
+      );
+      lens.position.set(x, 0.77, -1.58);
+      kart.add(lens);
+    });
+
+    const headlightSpots = [];
+    const headlightBeams = [];
+    [-0.62, 0.62].forEach((x) => {
+      const target = new THREE.Object3D();
+      target.position.set(x * 1.25, 0.05, -16);
+      kart.add(target);
+      const spot = new THREE.SpotLight(0xffe6a3, 0, 34, Math.PI / 7, 0.7, 1.5);
+      spot.position.set(x, 0.72, -1.48);
+      spot.target = target;
+      kart.add(spot);
+      headlightSpots.push(spot);
+
+      const beam = new THREE.Mesh(
+        new THREE.CylinderGeometry(2.3, 0.08, 13, 24, 1, true),
+        new THREE.MeshBasicMaterial({ color: 0xffe6a3, transparent: true, opacity: 0.055, side: THREE.DoubleSide, depthWrite: false })
+      );
+      beam.rotation.x = -Math.PI / 2;
+      beam.position.set(x, 0.22, -8);
+      beam.visible = false;
+      kart.add(beam);
+      headlightBeams.push(beam);
+    });
+    let headlightsOn = false;
+
+    function makeDriver(character) {
+      const driver = new THREE.Group();
+      const skin = new THREE.MeshStandardMaterial({ color: 0xffd3ad, roughness: 0.8 });
+      const shirtColor = character === 'mario' ? 0x2563eb : character === 'shyguy' ? 0xef4444 : 0x7c3aed;
+      const hatColor = character === 'mario' ? 0xdc2626 : character === 'shyguy' ? 0xf97316 : 0x6d28d9;
+      const shirt = new THREE.MeshStandardMaterial({ color: shirtColor, roughness: 0.72 });
+      const hatMat = new THREE.MeshStandardMaterial({ color: hatColor, roughness: 0.7 });
+
+      const torso = new THREE.Mesh(new THREE.SphereGeometry(0.92, 18, 16), shirt);
+      torso.scale.set(1.0, 0.95, 0.72);
+      torso.position.y = 1.0;
+      const head = new THREE.Mesh(new THREE.SphereGeometry(0.94, 20, 16), skin);
+      head.scale.set(1, 1, 0.9);
+      head.position.y = 2.08;
+      driver.add(torso, head);
+
+      [-0.79, 0.79].forEach((x) => {
+        const arm = new THREE.Mesh(new THREE.SphereGeometry(0.42, 14, 12), shirt);
+        arm.scale.set(0.74, 1.0, 0.8);
+        arm.position.set(x, 1.22, -0.12);
+        driver.add(arm);
+        const glove = new THREE.Mesh(
+          new THREE.SphereGeometry(0.26, 12, 10),
+          new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.78 })
+        );
+        glove.position.set(x * 1.14, 1.13, -0.35);
+        driver.add(glove);
+      });
+
+      if (character === 'mario') {
+        [-1, 1].forEach((side) => {
+          const strap = new THREE.Mesh(
+            new THREE.BoxGeometry(0.2, 0.78, 0.1),
+            new THREE.MeshStandardMaterial({ color: 0x3b82f6, roughness: 0.72 })
+          );
+          strap.position.set(side * 0.38, 1.36, 0.63);
+          driver.add(strap);
+          const button = new THREE.Mesh(
+            new THREE.SphereGeometry(0.12, 10, 8),
+            new THREE.MeshStandardMaterial({ color: 0xfacc15, metalness: 0.25 })
+          );
+          button.position.set(side * 0.38, 1.72, 0.7);
+          driver.add(button);
+        });
+        const cap = new THREE.Mesh(new THREE.SphereGeometry(1, 18, 14), hatMat);
+        cap.scale.set(1.05, 0.48, 0.95);
+        cap.position.set(0, 2.75, 0.02);
+        const brim = new THREE.Mesh(new THREE.SphereGeometry(0.75, 18, 12), hatMat);
+        brim.scale.set(1.15, 0.15, 0.62);
+        brim.position.set(0, 2.62, -0.58);
+        driver.add(cap, brim);
+      } else if (character === 'shyguy') {
+        const hood = new THREE.Mesh(new THREE.SphereGeometry(1.05, 18, 16), hatMat);
+        hood.scale.set(1.08, 1.0, 0.95);
+        hood.position.y = 2.18;
+        const hoodSeam = new THREE.Mesh(
+          new THREE.TorusGeometry(0.68, 0.075, 8, 24),
+          new THREE.MeshStandardMaterial({ color: 0xb45309, roughness: 0.7 })
+        );
+        hoodSeam.position.set(0, 2.12, 1.0);
+        driver.add(hoodSeam);
+        const mask = new THREE.Mesh(
+          new THREE.SphereGeometry(0.7, 18, 14),
+          new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.5 })
+        );
+        mask.scale.set(0.9, 1.0, 0.24);
+        mask.position.set(0, 2.1, -0.82);
+        driver.add(hood, mask);
+      } else {
+        const capProfile = [
+          new THREE.Vector2(0.78, 0),
+          new THREE.Vector2(0.86, 0.12),
+          new THREE.Vector2(0.82, 0.26),
+          new THREE.Vector2(0.7, 0.43),
+          new THREE.Vector2(0.55, 0.65),
+          new THREE.Vector2(0.41, 0.88),
+          new THREE.Vector2(0.3, 1.1),
+          new THREE.Vector2(0.18, 1.29),
+          new THREE.Vector2(0, 1.38)
+        ];
+        const cap = new THREE.Mesh(new THREE.LatheGeometry(capProfile, 24), hatMat);
+        cap.position.set(0, 2.42, 0.02);
+        cap.rotation.z = -0.16;
+        const brim = new THREE.Mesh(new THREE.CylinderGeometry(0.98, 0.98, 0.14, 24), hatMat);
+        brim.position.set(0, 2.48, 0.02);
+        driver.add(cap, brim);
+
+        const badge = new THREE.Mesh(
+          new THREE.SphereGeometry(0.28, 16, 12),
+          new THREE.MeshStandardMaterial({ color: 0xfff7ed, roughness: 0.55 })
+        );
+        badge.scale.set(1, 1.05, 0.22);
+        badge.position.set(0, 2.99, 0.62);
+        driver.add(badge);
+
+        const emblemMat = new THREE.MeshStandardMaterial({ color: 0x6d28d9, roughness: 0.65 });
+        const emblemPoints = [
+          new THREE.Vector3(-0.15, 3.12, 0.69),
+          new THREE.Vector3(-0.08, 2.87, 0.69),
+          new THREE.Vector3(0, 3.05, 0.69),
+          new THREE.Vector3(0.08, 2.87, 0.69),
+          new THREE.Vector3(0.15, 3.12, 0.69)
+        ];
+        for (let i = 0; i < emblemPoints.length - 1; i++) {
+          const start = emblemPoints[i];
+          const end = emblemPoints[i + 1];
+          const direction = end.clone().sub(start);
+          const stroke = new THREE.Mesh(
+            new THREE.CylinderGeometry(0.035, 0.035, direction.length(), 8),
+            emblemMat
+          );
+          stroke.position.copy(start).add(end).multiplyScalar(0.5);
+          stroke.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), direction.normalize());
+          driver.add(stroke);
+        }
+      }
+
+      driver.scale.setScalar(0.56);
+      driver.position.set(0, 0.78, 0.05);
+      return driver;
+    }
+
+    let driver = makeDriver('mario');
+    kart.add(driver);
+    kart.position.set(0, 0, START_Z);
+    scene.add(kart);
+
+    // 彩帶與煙火粒子
+    const particles = [];
+    const fireworkColors = [0xff1744, 0xff9100, 0xffea00, 0x00e676, 0x00b0ff, 0xd500f9, 0xffffff];
+    const fireworkGeometry = new THREE.SphereGeometry(0.42, 8, 8);
+    const fireworkMaterials = new Map(
+      fireworkColors.map((color) => [color, new THREE.MeshBasicMaterial({ color })])
+    );
+    let fireworkColorIndex = 0;
+    function spawnConfetti(origin, count = 45) {
+      for (let i = 0; i < count; i++) {
+        const m = new THREE.Mesh(
+          new THREE.BoxGeometry(0.28, 0.28, 0.1),
+          new THREE.MeshBasicMaterial({ color: rainbowColors[i % rainbowColors.length] })
+        );
+        m.position.copy(origin);
+        scene.add(m);
+        particles.push({
+          mesh: m,
+          vel: new THREE.Vector3((Math.random() - 0.5) * 14, 5 + Math.random() * 10, (Math.random() - 0.5) * 14),
+          life: 1.6
+        });
+      }
+    }
+    function spawnFirework() {
+      sfx.firework();
+      const center = new THREE.Vector3((Math.random() - 0.5) * 30, 30 + Math.random() * 12, CASTLE_Z - 22);
+      const mainColor = fireworkColors[fireworkColorIndex % (fireworkColors.length - 1)];
+      const accentColor = fireworkColors[(fireworkColorIndex + 3) % (fireworkColors.length - 1)];
+      fireworkColorIndex++;
+      for (let i = 0; i < 88; i++) {
+        const color = i % 5 === 0 ? 0xffffff : (Math.random() < 0.72 ? mainColor : accentColor);
+        const m = new THREE.Mesh(fireworkGeometry, fireworkMaterials.get(color));
+        const baseScale = 0.75 + Math.random() * 0.8;
+        m.scale.setScalar(baseScale);
+        m.position.copy(center);
+        scene.add(m);
+        const dir = new THREE.Vector3(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5)
+          .normalize()
+          .multiplyScalar(20 + Math.random() * 17);
+        const life = 1.7 + Math.random() * 0.5;
+        particles.push({ mesh: m, vel: dir, life, maxLife: life, baseScale });
+      }
+    }
+
+    // ================= 狀態管理 =================
+    let selectedChar = 'mario';
+    let selectedDiff = 'easy';
+    const DIFFICULTY_LEVELS = { easy: '易', normal: '中', hard: '難' };
+    let currentQuestions = [];
+    let activeHintText = '';
+    let mode = 'select'; // select | map | race | tunnel | quiz | finish
+    let mapZoom = 1.0;
+    let mapTarget = new THREE.Vector3(0, 0, -40);
+    let currentHostIndex = 0;
+    let correctCount = 0;
+    let finishedGoal = false;
+    let tunnelCompleted = false;
+    let fireworkTimer = 0;
+
+    let kartSpeed = 0;
+    let kartYaw = 0;
+    const keys = {};
+
+    const selectScreen = document.getElementById('select-screen');
+    const mapHud = document.getElementById('map-hud');
+    const raceHud = document.getElementById('race-hud');
+    const quizModal = document.getElementById('quiz-modal');
+
+    let previousRunQuestionSet = [];
+    function selectQuestionsForRun() {
+      const level = DIFFICULTY_LEVELS[selectedDiff];
+      const pool = QUESTION_BANK.filter((question) => question.difficulty === level);
+      if (pool.length < 15) {
+        throw new Error(`題庫「${level}」不足 15 題，目前只有 ${pool.length} 題。`);
+      }
+      const shuffled = pool.slice();
+      for (let i = shuffled.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
+      }
+      const selectedQuestions = shuffled.slice(0, 10);
+      if (previousRunQuestionSet.length === selectedQuestions.length &&
+          selectedQuestions.every((question) => previousRunQuestionSet.includes(question))) {
+        const replacement = pool.find((question) =>
+          !selectedQuestions.includes(question) && !previousRunQuestionSet.includes(question)
+        );
+        if (!replacement) throw new Error(`題庫「${level}」沒有可用的新題目。`);
+        const replaceIndex = Math.floor(Math.random() * selectedQuestions.length);
+        selectedQuestions[replaceIndex] = replacement;
+      }
+      previousRunQuestionSet = selectedQuestions.slice();
+      return selectedQuestions;
+    }
+
+    // 選角與難度事件
+    document.querySelectorAll('#char-cards .card').forEach((card) => {
+      card.addEventListener('click', () => {
+        sfx.click();
+        document.querySelectorAll('#char-cards .card').forEach((c) => c.classList.remove('selected'));
+        card.classList.add('selected');
+        selectedChar = card.dataset.char;
+      });
+    });
+    document.querySelectorAll('#diff-cards .card').forEach((card) => {
+      card.addEventListener('click', () => {
+        sfx.click();
+        document.querySelectorAll('#diff-cards .card').forEach((c) => c.classList.remove('selected'));
+        card.classList.add('selected');
+        selectedDiff = card.dataset.diff;
+      });
+    });
+
+    const SECTIONS = [
+      { title: '01・起跑迎賓大道', desc: '兩側紅白護欄與中央奇諾比奧障礙，考驗閃躲與起步。', z: -20 },
+      { title: '02・奇諾比奧迷陣', desc: '5 隻實體碰撞奇諾比奧分布賽道，切勿硬闖。', z: -65 },
+      { title: '03・國文挑戰隧道', desc: '庫巴、公主、猴子、烏龜輪流提問，每隔 5 步一位，共 10 題。', z: -140 },
+      { title: '04・七彩彩虹路段', desc: '完成隧道 10 題後駛出，沿彩虹跑道衝刺。', z: -245 },
+      { title: '05・城堡終點紅線', desc: '務必觸碰或越過終點紅線才算過關；答對 8 題以上施放煙火！', z: -290 }
+    ];
+
+    document.getElementById('to-map-btn').addEventListener('click', () => {
+      sfx.click();
+      selectScreen.classList.remove('active');
+      mapHud.classList.add('active');
+      mode = 'map';
+      const spec = CHAR_SPECS[selectedChar];
+      chassis.material.color.setHex(spec.color);
+      document.getElementById('map-summary').textContent = `車手：${spec.name}｜難度：${DIFF_SPECS[selectedDiff].name}`;
+      const dialogueImage = document.getElementById('map-dialogue-image');
+      dialogueImage.src = spec.image;
+      dialogueImage.alt = spec.name;
+      document.getElementById('map-dialogue-speaker').textContent = `${spec.name}說：`;
+      document.getElementById('map-dialogue-line').textContent = spec.intro;
+      speakHost({ name: spec.name }, spec.intro);
+    });
+
+    document.querySelectorAll('.map-btn[data-sec]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        sfx.click();
+        document.querySelectorAll('.map-btn[data-sec]').forEach((b) => b.classList.remove('active'));
+        btn.classList.add('active');
+        const idx = Number(btn.dataset.sec);
+        mapTarget.set(0, 0, SECTIONS[idx].z);
+        document.getElementById('sec-title').textContent = SECTIONS[idx].title;
+        document.getElementById('sec-desc').textContent = SECTIONS[idx].desc;
+      });
+    });
+    document.getElementById('zoom-in').addEventListener('click', () => { mapZoom = Math.max(0.6, mapZoom - 0.15); });
+    document.getElementById('zoom-out').addEventListener('click', () => { mapZoom = Math.min(1.8, mapZoom + 0.15); });
+
+    function resetRun() {
+      kart.position.set(0, 0, START_Z);
+      kartYaw = 0;
+      kartSpeed = 0;
+      currentHostIndex = 0;
+      currentQuestions = selectQuestionsForRun();
+      correctCount = 0;
+      finishedGoal = false;
+      tunnelCompleted = false;
+      fireworkTimer = 0;
+      hosts.forEach((h) => { h.answered = false; });
+    }
+
+    document.getElementById('start-race-btn').addEventListener('click', () => {
+      stopHostSpeech();
+      sfx.tunnelIn();
+      resetRun();
+      kart.remove(driver);
+      driver = makeDriver(selectedChar);
+      kart.add(driver);
+      setHeadlights(false);
+      mapHud.classList.remove('active');
+      raceHud.classList.add('active');
+      mode = 'race';
+      updateHud();
+    });
+
+    function setHeadlights(enabled) {
+      headlightsOn = enabled;
+      headlightSpots.forEach((light) => { light.intensity = enabled ? 10 : 0; });
+      headlightBeams.forEach((beam) => { beam.visible = enabled; });
+    }
+
+    function enterTunnel() {
+      if (mode !== 'race') return;
+      sfx.tunnelIn();
+      setHeadlights(true);
+      mode = 'tunnel';
+      kart.position.set(0, 0, TUNNEL_START_Z - 2);
+      kartYaw = 0;
+      kartSpeed = 4;
+      updateHud();
+    }
+
+    document.getElementById('enter-tunnel-btn').addEventListener('click', enterTunnel);
+    document.getElementById('mute-btn').addEventListener('click', (e) => {
+      sfx.muted = !sfx.muted;
+      if (sfx.muted) {
+        stopHostSpeech();
+        sfx.stopMusic();
+      } else {
+        sfx.ensure();
+      }
+      e.target.textContent = sfx.muted ? '聲音：關' : '聲音：開';
+    });
+    document.getElementById('back-select-btn').addEventListener('click', () => {
+      sfx.click();
+      sfx.setEngine(0, false);
+      stopHostSpeech();
+      quizModal.classList.remove('active');
+      raceHud.classList.remove('active');
+      mapHud.classList.remove('active');
+      selectScreen.classList.add('active');
+      mode = 'select';
+    });
+
+    window.addEventListener('keydown', (e) => {
+      keys[e.key.toLowerCase()] = true;
+      if (mode === 'race' || mode === 'tunnel') {
+        if (e.key.startsWith('Arrow')) e.preventDefault();
+      }
+      if (e.key === '1' && mode === 'race' && !tunnelCompleted && kart.position.z <= TUNNEL_GATE_Z + 6) {
+        enterTunnel();
+      }
+    });
+    window.addEventListener('keyup', (e) => { keys[e.key.toLowerCase()] = false; });
+    document.querySelectorAll('.drive-btn').forEach((button) => {
+      const control = button.dataset.control;
+      const release = () => {
+        keys[control] = false;
+        button.classList.remove('pressed');
+      };
+      button.addEventListener('pointerdown', (event) => {
+        event.preventDefault();
+        keys[control] = true;
+        button.classList.add('pressed');
+        button.setPointerCapture(event.pointerId);
+      });
+      button.addEventListener('pointerup', release);
+      button.addEventListener('pointercancel', release);
+      button.addEventListener('lostpointercapture', release);
+      button.addEventListener('contextmenu', (event) => event.preventDefault());
+    });
+    window.addEventListener('blur', () => {
+      Object.keys(keys).forEach((key) => { keys[key] = false; });
+      document.querySelectorAll('.drive-btn').forEach((button) => button.classList.remove('pressed'));
+    });
+
+    function openQuiz(host) {
+      mode = 'quiz';
+      kartSpeed = 0;
+      sfx.setEngine(0, false);
+      const item = currentQuestions[host.idx];
+      activeHintText = item.hint;
+      const hostImage = document.getElementById('quiz-host-image');
+      hostImage.src = host.image;
+      hostImage.alt = `${host.name}關主`;
+      document.getElementById('quiz-host').textContent = `關主 ${host.idx + 1}/10・${host.name}（相距 5 步）`;
+      const difficultyTag = document.getElementById('quiz-difficulty');
+      const difficultyClass = { 易: 'easy', 中: 'medium', 難: 'hard' }[item.difficulty];
+      difficultyTag.textContent = `題目難度：${item.difficulty}`;
+      difficultyTag.className = `quiz-difficulty ${difficultyClass}`;
+      document.getElementById('quiz-hint').textContent = '';
+      document.getElementById('quiz-q').textContent = item.q;
+      const optsEl = document.getElementById('quiz-opts');
+      const fbEl = document.getElementById('quiz-feedback');
+      const nextBtn = document.getElementById('quiz-next');
+      fbEl.className = 'quiz-feedback';
+      fbEl.textContent = '';
+      nextBtn.className = 'quiz-next';
+      optsEl.innerHTML = '';
+
+      item.opts.forEach((opt, i) => {
+        const b = document.createElement('button');
+        b.className = 'quiz-opt';
+        b.textContent = opt;
+        b.addEventListener('click', () => {
+          optsEl.querySelectorAll('button').forEach((btn) => (btn.disabled = true));
+          const isRight = i === item.ans;
+          if (isRight) {
+            correctCount++;
+            sfx.correct();
+            spawnConfetti(kart.position.clone().add(new THREE.Vector3(0, 3.2, 0)), 45);
+            fbEl.className = 'quiz-feedback show ok';
+            fbEl.textContent = `答對了！${item.exp}`;
+            speakHost(host, `答對了！${item.exp}`);
+          } else {
+            sfx.wrong();
+            fbEl.className = 'quiz-feedback show bad';
+            fbEl.textContent = `答錯了！正確答案是 ${item.opts[item.ans]}。${item.exp}`;
+            speakHost(host, `答錯了。${item.exp}`);
+          }
+          host.answered = true;
+          currentHostIndex++;
+          updateHud();
+          nextBtn.textContent = currentHostIndex < 10 ? '繼續前進迎戰下一位關主' : '完成 10 題！駛出隧道衝向紅線';
+          nextBtn.className = 'quiz-next show';
+        });
+        optsEl.appendChild(b);
+      });
+
+      quizModal.classList.add('active');
+    }
+
+    document.getElementById('quiz-hint-button').addEventListener('click', () => {
+      if (mode !== 'quiz') return;
+      document.getElementById('quiz-hint').textContent = activeHintText;
+      speakHost({ name: '小精靈' }, activeHintText);
+    });
+
+    document.getElementById('quiz-next').addEventListener('click', () => {
+      sfx.click();
+      stopHostSpeech();
+      activeHintText = '';
+      quizModal.classList.remove('active');
+      mode = 'tunnel';
+      kartSpeed = 5;
+      updateHud();
+    });
+
+    function updateHud() {
+      const nearGate = mode === 'race' && !tunnelCompleted && kart.position.z <= TUNNEL_GATE_Z + 6;
+      document.getElementById('tunnel-entry-prompt').classList.toggle('active', nearGate);
+
+      let stage = '賽道前進';
+      let tip = '使用螢幕按鈕或方向鍵駕駛｜閃避障礙並前往隧道入口';
+      if (mode === 'tunnel' || mode === 'quiz') {
+        stage = `隧道挑戰（關主 ${Math.min(currentHostIndex + 1, 10)}/10）`;
+        tip = '每位關主前都會攔停出題，答題後才能前往下一位';
+      } else if (currentHostIndex >= 10 && !finishedGoal) {
+        stage = '彩虹衝刺';
+        tip = '提醒：必須開到終點紅線並觸碰/越過紅線才算過關！';
+      } else if (finishedGoal) {
+        stage = '已過關';
+        tip = correctCount >= 8 ? `恭喜答對 ${correctCount}/10 題！城堡煙火施放中！` : `答對 ${correctCount}/10 題，繼續加油！`;
+      } else if (mode === 'race' && kart.position.z <= TUNNEL_GATE_Z + 6) {
+        tip = '已抵達隧道入口：按下「開啟大燈並進入隧道」按鈕';
+      }
+      document.getElementById('hud-status').textContent = `階段：${stage}｜答對：${correctCount} / 10`;
+      const reminder = document.getElementById('reminder-banner');
+      reminder.textContent = tip;
+      reminder.classList.toggle('result-banner', finishedGoal);
+    }
+
+    function segmentTouchesCircle(startX, startZ, endX, endZ, centerX, centerZ, radius) {
+      const dx = endX - startX;
+      const dz = endZ - startZ;
+      const offsetX = startX - centerX;
+      const offsetZ = startZ - centerZ;
+      const c = offsetX * offsetX + offsetZ * offsetZ - radius * radius;
+      if (c <= 0) return true;
+
+      const a = dx * dx + dz * dz;
+      if (a === 0) return false;
+      const b = 2 * (offsetX * dx + offsetZ * dz);
+      const discriminant = b * b - 4 * a * c;
+      if (discriminant < 0) return false;
+
+      const firstContact = (-b - Math.sqrt(discriminant)) / (2 * a);
+      return firstContact >= 0 && firstContact <= 1;
+    }
+
+    // ================= 主迴圈 =================
+    const clock = new THREE.Clock();
+    function animate() {
+      requestAnimationFrame(animate);
+      const dt = Math.min(clock.getDelta(), 0.05);
+      const t = clock.elapsedTime;
+
+      // 角色可愛呼吸搖擺
+      hosts.forEach((h, i) => {
+        h.mesh.position.y = 0.03 + Math.abs(Math.sin(t * 2.6 + i)) * 0.05;
+      });
+      toads.forEach((toad, i) => {
+        toad.group.position.y = Math.abs(Math.sin(t * 2.2 + i)) * 0.045;
+      });
+      driver.position.y = 0.78 + Math.sin(t * 2.4) * 0.025;
+
+      if (mode === 'map') {
+        const camPos = new THREE.Vector3(44 * mapZoom, 48 * mapZoom, mapTarget.z + 44 * mapZoom);
+        camera.position.lerp(camPos, 0.08);
+        camera.lookAt(mapTarget);
+        sfx.setEngine(0, false);
+      } else if (mode === 'race' || mode === 'tunnel') {
+        const spec = CHAR_SPECS[selectedChar];
+        const diff = DIFF_SPECS[selectedDiff];
+        const throttle = (keys['w'] || keys['arrowup'] ? 1 : 0) - (keys['s'] || keys['arrowdown'] ? 0.6 : 0);
+        const steer = (keys['a'] || keys['arrowleft'] ? 1 : 0) - (keys['d'] || keys['arrowright'] ? 1 : 0);
+        const previousKartX = kart.position.x;
+        const previousKartZ = kart.position.z;
+
+        if (throttle !== 0) {
+          kartSpeed += throttle * spec.accel * dt;
+        } else {
+          kartSpeed *= Math.pow(0.18, dt);
+        }
+        const maxSpd = spec.maxSpeed * diff.speedMult;
+        kartSpeed = Math.max(-maxSpd * 0.4, Math.min(maxSpd, kartSpeed));
+
+        if (Math.abs(kartSpeed) > 0.35) {
+          kartYaw += steer * spec.turn * dt * (kartSpeed >= 0 ? 1 : -1);
+        }
+
+        kart.rotation.y = kartYaw;
+        kart.position.x -= Math.sin(kartYaw) * kartSpeed * dt;
+        kart.position.z -= Math.cos(kartYaw) * kartSpeed * dt;
+
+        // 護欄邊界限制
+        if (Math.abs(kart.position.x) > TRACK_HALF_W - 1.1) {
+          kart.position.x = Math.sign(kart.position.x) * (TRACK_HALF_W - 1.1);
+          kartSpeed = -kartSpeed * spec.bounce;
+          sfx.bump();
+        }
+
+        // 奇諾比奧實體碰撞
+        if (mode === 'race') {
+          toads.forEach((toad) => {
+            const dx = kart.position.x - toad.group.position.x;
+            const dz = kart.position.z - toad.group.position.z;
+            const dist = Math.hypot(dx, dz);
+            const minD = toad.radius + 1.05;
+            if (dist < minD && dist > 0.001) {
+              const nx = dx / dist;
+              const nz = dz / dist;
+              kart.position.x = toad.group.position.x + nx * minD;
+              kart.position.z = toad.group.position.z + nz * minD;
+              kartSpeed = -Math.max(4, Math.abs(kartSpeed) * spec.bounce);
+              sfx.bump();
+            }
+          });
+          if (kart.position.z <= TUNNEL_GATE_Z + 6) updateHud();
+        }
+
+        // 隧道內：碰到提問者即出題（免穿過）
+        if (mode === 'tunnel') {
+          if (currentHostIndex < hosts.length) {
+            const targetHost = hosts[currentHostIndex];
+            const triggerZ = targetHost.z + targetHost.radius + 1.65;
+            const crossedHostGate = previousKartZ > triggerZ && kart.position.z <= triggerZ;
+            const touchedHost = segmentTouchesCircle(
+              previousKartX,
+              previousKartZ,
+              kart.position.x,
+              kart.position.z,
+              targetHost.mesh.position.x,
+              targetHost.mesh.position.z,
+              targetHost.radius + 1.45
+            );
+            if (crossedHostGate || touchedHost) {
+              kart.position.z = Math.max(kart.position.z, triggerZ);
+              kartSpeed = 0;
+              openQuiz(targetHost);
+            }
+          } else if (kart.position.z <= TUNNEL_END_Z) {
+            tunnelCompleted = true;
+            mode = 'race';
+            updateHud();
+          }
+        }
+
+        const finishLineTouched =
+          tunnelCompleted &&
+          kart.position.z - 1.6 <= FINISH_RED_LINE_Z &&
+          Math.abs(kart.position.x) <= TRACK_HALF_W - 1.05;
+        if (!tunnelCompleted && kart.position.z - 1.6 <= FINISH_RED_LINE_Z) {
+          kart.position.z = FINISH_RED_LINE_Z + 1.61;
+          kartSpeed = 0;
+        }
+        if (!finishedGoal && finishLineTouched) {
+          finishedGoal = true;
+          mode = 'finish';
+          sfx.setEngine(0, false);
+          updateHud();
+        }
+
+        // 攝影機持續跟隨車尾，隧道出口與終點都不切離賽車
+        const desiredCam = new THREE.Vector3(
+          kart.position.x * 0.72,
+          mode === 'tunnel' ? 5.6 : 6.4,
+          kart.position.z + (mode === 'tunnel' ? 11.5 : 12.5)
+        );
+        if (mode === 'tunnel') {
+          desiredCam.z = Math.min(TUNNEL_START_Z - 2, Math.max(TUNNEL_END_Z + 8, desiredCam.z));
+        }
+        camera.position.lerp(desiredCam, 0.12);
+        const lookZ = mode === 'tunnel'
+          ? Math.min(TUNNEL_START_Z - 6, Math.max(TUNNEL_END_Z + 2, kart.position.z - 10))
+          : kart.position.z - 12;
+        camera.lookAt(kart.position.x * 0.5, 2.0, lookZ);
+        sfx.setEngine(kartSpeed / maxSpd, true);
+      } else if (mode === 'finish') {
+        if (correctCount >= 8) {
+          fireworkTimer -= dt;
+          if (fireworkTimer <= 0) {
+            spawnFirework();
+            fireworkTimer = 0.65;
+          }
+        }
+        const finishCamera = new THREE.Vector3(kart.position.x * 0.72, 6.0, kart.position.z + 12.5);
+        camera.position.lerp(finishCamera, 0.12);
+        camera.lookAt(kart.position.x * 0.5, 7.5, kart.position.z - 20);
+      }
+
+      // 粒子更新
+      for (let i = particles.length - 1; i >= 0; i--) {
+        const p = particles[i];
+        p.life -= dt;
+        p.vel.y -= 9.8 * dt;
+        p.mesh.position.addScaledVector(p.vel, dt);
+        if (p.maxLife) p.mesh.scale.setScalar(p.baseScale * Math.max(0.08, p.life / p.maxLife));
+        if (p.life <= 0) {
+          scene.remove(p.mesh);
+          particles.splice(i, 1);
+        }
+      }
+
+      renderer.render(scene, camera);
+    }
+
+    function resizeGame() {
+      const width = window.innerWidth;
+      const height = window.innerHeight;
+      if (!width || !height) return;
+      camera.aspect = width / height;
+      camera.fov = width <= 760 && height > width ? 68 : 60;
+      camera.updateProjectionMatrix();
+      renderer.setSize(width, height);
+    }
+    window.addEventListener('resize', resizeGame);
+    window.addEventListener('orientationchange', resizeGame);
+    if (window.visualViewport) window.visualViewport.addEventListener('resize', resizeGame);
+    resizeGame();
+
+    animate();
+  </script>
+</body>
+</html>
